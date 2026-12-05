@@ -13,7 +13,7 @@ const router = express.Router();
 
 // Lead cache backed by the SQLite `lead` table (purely as a write-through
 // persistence layer for what remains an in-memory cache in this module).
-const leadCache = new Map();
+export const leadCache = new Map();
 
 let storeReady = false;
 let storeDbError = null;

@@ -376,6 +376,47 @@ class GeneratedSiteManager {
     }
     return { slug, deleted: true };
   }
+
+  /**
+   * Create a deployable ZIP of the built site (dist/ folder).
+   * Returns { slug, zipPath, size } — suitable for agency delivery.
+   */
+  async createDeployableZip(slug) {
+    const dir = this.siteDir(slug);
+    const dist = path.join(dir, 'dist');
+    if (!fs.existsSync(dist)) {
+      throw new Error(`No built output for "${slug}". Run build first.`);
+    }
+
+    const zipPath = path.join(this.generatedDir, `${slug}-deployable.zip`);
+    
+    // Use node:zlib + node:fs for streaming zip (no external deps)
+    const { createWriteStream } = await import('node:fs');
+    const { createGzip } = await import('node:zlib');
+    const { pipeline } = await import('node:stream/promises');
+    const tar = await import('node:tar');
+
+    await tar.c(
+      { gzip: true, file: zipPath, cwd: dist },
+      ['.']
+    );
+
+    const stats = await fsp.stat(zipPath);
+    return { slug, zipPath, size: stats.size };
+  }
+
+  /**
+   * Get the deployable ZIP path if it exists.
+   */
+  async getDeployableZip(slug) {
+    const zipPath = path.join(this.generatedDir, `${slug}-deployable.zip`);
+    try {
+      const stats = await fsp.stat(zipPath);
+      return { slug, zipPath, size: stats.size, exists: true };
+    } catch {
+      return { slug, zipPath, size: 0, exists: false };
+    }
+  }
 }
 
 export default new GeneratedSiteManager();

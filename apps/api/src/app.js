@@ -4,6 +4,7 @@ import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { config } from './config/env.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
+import { initApiKeysTable } from './middleware/apiKeyAuth.js';
 
 // Import route modules
 import healthRoutes from './routes/health.js';
@@ -15,8 +16,12 @@ import digitalAuditRoutes from './routes/digitalAudit.js';
 import websiteRoutes from './routes/website.js';
 import reviewsRoutes from './routes/reviews.js';
 import contactRoutes from './routes/contact.js';
+import agencyRoutes from './routes/agency.js';
 
 const app = express();
+
+// Initialize API keys table
+initApiKeysTable().catch(console.error);
 
 // Security middleware
 app.use(helmet());
@@ -57,6 +62,7 @@ app.use('/api/digital-audit', digitalAuditRoutes);
 app.use('/api/website', websiteRoutes);
 app.use('/api/reviews', reviewsRoutes);
 app.use('/api/contact', contactRoutes);
+app.use('/api/agency', agencyRoutes);
 
 // API info endpoint
 app.get('/api', (req, res) => {
