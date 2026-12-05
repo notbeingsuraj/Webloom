@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useMemo, useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react_query';
+import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Globe, Mail, MapPin, Phone, Sparkles, Trash2, Clock, Tag, ExternalLink, CheckCircle2, AlertCircle, Info } from 'lucide-react';
 import StatusBadge from '../components/ui/StatusBadge';
 import ScoreIndicator from '../components/ui/ScoreIndicator';
@@ -58,8 +58,19 @@ export default function LeadDetail() {
   });
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState('Overview');
+
+  // Tab state from URL query param
+  const activeTab = searchParams.get('tab') || 'Overview';
+  const validTabs = ['Overview', 'Analysis', 'Website', 'Outreach'];
+  const currentTab = validTabs.includes(activeTab) ? activeTab : 'Overview';
+
+  const setActiveTab = (tab: string) => {
+    if (validTabs.includes(tab)) {
+      setSearchParams({ tab }, { replace: false });
+    }
+  };
 
   const { data: lead, isLoading, isError, error } = useQuery({
     queryKey: ['lead', id],
@@ -74,9 +85,20 @@ export default function LeadDetail() {
         trustSignals: lead?.analysis?.metrics?.trustSignals,
         status: lead?.status,
       });
-return lead;
-        },
-      });
+      return lead;
+    },
+    retry: (failureCount, error: any) => {
+      // Don't retry on 404
+      return error?.response?.status !== 404 && failureCount < 3;
+    },
+  });
+
+  // Redirect to Dashboard on 404
+  useEffect(() => {
+    if (isError && error?.response?.status === 404) {
+      navigate('/', { replace: true });
+    }
+  }, [isError, error, navigate]);
 
   const trustSignals = lead?.analysis?.metrics?.trustSignals;
   const hasTrustSignals = Array.isArray(trustSignals) ? trustSignals.length > 0 : !!trustSignals;
@@ -181,27 +203,7 @@ return lead;
   }
 
   if (isError) {
-    const message =
-      (error as any)?.response?.data?.error ||
-      (error as any)?.message ||
-      'The lead could not be loaded.';
-    return (
-      <div className="wl-card mx-auto max-w-xl p-10 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
-          <AlertCircle className="h-7 w-7" />
-        </div>
-        <p className="mt-5 font-display text-xl font-bold text-foreground">Unable to load lead</p>
-        <p className="mt-2 text-sm text-muted-foreground">{message}</p>
-        <button
-          type="button"
-          onClick={() => queryClient.invalidateQueries({ queryKey: ['lead', id] })}
-          className="mt-6 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-card transition-colors hover:bg-primary/90"
-        >
-          Retry
-        </button>
-        <p className="mt-4 text-xs text-muted-foreground">The lead data is safe — this was a fetch or display issue.</p>
-      </div>
-    );
+    return null; // Will redirect via effect
   }
 
   if (!lead || !lead._id) {
@@ -305,12 +307,12 @@ return lead;
               key={tab}
               type="button"
               onClick={() => setActiveTab(tab)}
-              aria-current={activeTab === tab ? 'page' : undefined}
+              aria-current={currentTab === tab ? 'page' : undefined}
               className={[
-                'rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200',
-                activeTab === tab
-                  ? 'bg-gradient-to-r from-primary to-ai text-white shadow-glow-blue'
-                  : 'bg-secondary text-muted-foreground hover:bg-secondary/70 hover:text-foreground',
+                'rounded-full px-3 py-2 text-sm font-medium transition',
+                currentTab === tab
+                  ? 'bg-[#111111] text-white'
+                  : 'bg-[#F7F7F8] text-[#6E6E73] hover:text-[#111111]',
               ].join(' ')}
             >
               {tab}
@@ -319,7 +321,7 @@ return lead;
         </div>
       </header>
 
-      {activeTab === 'Overview' && (
+      {currentTab === 'Overview' && (
         <>
           <OpportunityInsights lead={lead} />
           <div className="grid gap-6 xl:grid-cols-[1.03fr_0.97fr]">
@@ -444,9 +446,9 @@ return lead;
               </div>
             </div>
 
-          {/* Provenance / Source Information — evidence color language:
-              verified = green, discovered = blue, AI-extracted = violet,
-              uncertain = yellow. Never implies AI data is verified. */}
+            {/* Provenance / Source Information — evidence color language:
+                verified = green, discovered = blue, AI-extracted = violet,
+                uncertain = yellow. Never implies AI data is verified. */}
             {(hasTrustSignals || services.length > 0 || !!lead?.businessData?.openingHours) && (
               <div className="wl-card p-6">
                 <div className="mb-4 flex items-center justify-between gap-3">
@@ -596,7 +598,7 @@ return lead;
         </>
       )}
 
-      {activeTab === 'Analysis' && (
+      {currentTab === 'Analysis' && (
         <div className="space-y-6">
           <div className="wl-card p-6">
             <div className="mb-6 flex items-center justify-between gap-3">
@@ -712,10 +714,8 @@ return lead;
                 )}
               </div>
             </div>
-          )}
 
-          {/* Research / Analysis Details — color-coded evidence */}
-          {lead?.analysis?.metrics?.facts && lead.analysis.metrics.facts.length > 0 && (
+          {lead?.analysis?.metrics?.facts && lead?.analysis?.metrics?.facts.length > 0 && (
             <div className="wl-card p-6">
               <div className="flex items-center gap-2">
                 <h2 className="font-display text-xl font-bold tracking-[-0.04em] text-foreground">Key findings</h2>
@@ -755,16 +755,16 @@ return lead;
         </div>
       )}
 
-      {activeTab === 'Website' && (
+      {currentTab === 'Website' && (
         <WebsitePreview
-          website={undefined} // generatedWebsite removed from Lead interface; use websiteService for website management
+          website={undefined}
           isGenerating={generateWebsiteMutation.isPending}
           onGenerate={() => generateWebsiteMutation.mutate()}
           generateError={websiteGenerateError}
         />
       )}
 
-      {activeTab === 'Outreach' && (
+      {currentTab === 'Outreach' && (
         <div className="wl-card p-6">
           <h2 className="font-display text-xl font-bold tracking-[-0.04em] text-foreground">Outreach drafts</h2>
           <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
