@@ -11,6 +11,7 @@ import Reveal from '../components/Reveal';
 import usePageMetadata from '../hooks/usePageMetadata';
 import analytics from '../services/analytics';
 import { leadService } from '../services/leadService';
+import { ErrorDisplay } from '../components/ErrorDisplay';
 
 export default function Dashboard() {
   usePageMetadata({
@@ -19,15 +20,20 @@ export default function Dashboard() {
     noindex: true, // dashboard is authenticated product surface
   });
 
-  const { data: stats, isLoading } = useQuery({
+  const { data: stats, isLoading: statsLoading, isError: statsError, error: statsError, refetch: refetchStats } = useQuery({
     queryKey: ['dashboard-stats'],
     queryFn: () => leadService.getDashboardStats(),
   });
 
-  const { data: leadsResponse } = useQuery({
+  const { data: leadsResponse, isLoading: leadsLoading, isError: leadsError, error: leadsError, refetch: refetchLeads } = useQuery({
     queryKey: ['leads', { page: 1, limit: 20 }],
     queryFn: () => leadService.getLeads({ page: 1, limit: 20 }),
   });
+
+  const isLoading = statsLoading || leadsLoading;
+  const isError = statsError || leadsError;
+  const error = statsError || leadsError;
+  const refetch = () => { refetchStats(); refetchLeads(); };
 
   const leads = leadsResponse?.data ?? [];
   const highOpportunityLeads = stats?.highPriority ?? 0;
@@ -180,6 +186,12 @@ export default function Dashboard() {
             <div className="wl-shimmer h-full w-full rounded-3xl" />
           </div>
         </div>
+      ) : isError ? (
+        <ErrorDisplay
+          error={error}
+          onRetry={refetch}
+          title="Failed to load dashboard"
+        />
       ) : (leads.length === 0 && (stats?.totalLeads ?? 0) === 0) ? (
         <EmptyState
           tone="ai"
