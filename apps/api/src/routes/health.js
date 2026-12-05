@@ -20,15 +20,18 @@ function dbStatus() {
 router.get('/', (req, res) => {
   const status = dbStatus();
   res.json({
-    status: status === 'ok' ? 'ok' : 'degraded',
-    timestamp: new Date().toISOString(),
-    environment: config.nodeEnv,
-    version: '2.0.0',
-    services: {
-      database: status,
-      aiProvidersConfigured: aiService.getChainSummary()
-        .providers.filter((p) => p.configured).length,
-      geoapify: config.geoapify.apiKey ? 'configured' : 'optional',
+    success: true,
+    data: {
+      status: status === 'ok' ? 'ok' : 'degraded',
+      timestamp: new Date().toISOString(),
+      environment: config.nodeEnv,
+      version: '2.0.0',
+      services: {
+        database: status,
+        aiProvidersConfigured: aiService.getChainSummary()
+          .providers.filter((p) => p.configured).length,
+        geoapify: config.geoapify.apiKey ? 'configured' : 'optional',
+      },
     },
   });
 });
@@ -82,14 +85,16 @@ router.get('/ai', async (req, res) => {
 
     res.status(httpStatus).json({
       success: true,
-      status: health.status,
-      checkedAt: health.checkedAt,
-      chain: health.chain,
-      order: { primary: health.primary, secondary: health.secondary, fallback: health.fallback },
-      policy: { timeoutMs: health.timeoutMs, maxRetries: health.maxRetries },
-      providers: health.providers,
-      capabilities: health.capabilities,
-      telemetry: health.telemetry,
+      data: {
+        status: health.status,
+        checkedAt: health.checkedAt,
+        chain: health.chain,
+        order: { primary: health.primary, secondary: health.secondary, fallback: health.fallback },
+        policy: { timeoutMs: health.timeoutMs, maxRetries: health.maxRetries },
+        providers: health.providers,
+        capabilities: health.capabilities,
+        telemetry: health.telemetry,
+      },
     });
   } catch (error) {
     console.error('[health/ai] Error:', error);
@@ -243,8 +248,11 @@ router.get('/detailed', async (req, res) => {
     typeof c.status === 'string' ? okStates.has(c.status) : true);
 
   res.status(allOk ? 200 : 503).json({
-    overall: allOk ? 'healthy' : 'degraded',
-    checks,
+    success: true,
+    data: {
+      overall: allOk ? 'healthy' : 'degraded',
+      checks,
+    },
   });
 });
 

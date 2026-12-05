@@ -159,10 +159,12 @@ router.post('/analyze', async (req, res, next) => {
 
     res.json({
       success: true,
-      business: canonical,
-      businessDNA,
-      brandStrategy: { status: brandStrategyStatus },
-      metadata: {
+      data: {
+        business: canonical,
+        businessDNA,
+        brandStrategy: { status: brandStrategyStatus },
+      },
+      meta: {
         source: 'geoapify_and_web_extraction',
         providers: result.provider,
         // Which provider+model produced the AI-derived fields, so a consumer can
@@ -259,7 +261,7 @@ router.post('/research', async (req, res, next) => {
     res.json({
       success: true,
       data: canonical,
-      metadata: {
+      meta: {
         extractedAt: new Date().toISOString(),
         sourceUrl: googleMapsUrl,
         providers: result.provider,
@@ -311,7 +313,7 @@ router.post('/validate-url', async (req, res, next) => {
     const isValid = BusinessDataExtractor.validateGoogleMapsUrl(googleMapsUrl);
     
     if (!isValid) {
-      return res.json({ valid: false });
+      return res.json({ success: true, data: { valid: false } });
     }
 
     // Extract identifiers without full fetch
@@ -319,10 +321,13 @@ router.post('/validate-url', async (req, res, next) => {
     const placeName = BusinessDataExtractor.extractPlaceName(googleMapsUrl);
 
     res.json({
-      valid: true,
-      placeId,
-      query: placeName,
-      resolvedUrl: googleMapsUrl,
+      success: true,
+      data: {
+        valid: true,
+        placeId,
+        query: placeName,
+        resolvedUrl: googleMapsUrl,
+      },
     });
   } catch (error) {
     next(error);

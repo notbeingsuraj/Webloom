@@ -444,11 +444,13 @@ router.get('/', (req, res, next) => {
     res.json({
       success: true,
       data: minimalLeads,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
+      meta: {
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit),
+        },
       },
     });
   } catch (error) {

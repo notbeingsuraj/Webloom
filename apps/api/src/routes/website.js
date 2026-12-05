@@ -116,7 +116,7 @@ router.post('/generate', async (req, res, next) => {
 
     res.json({ 
       success: true, 
-      website: buildWebsiteResponse(result) 
+      data: { website: buildWebsiteResponse(result) } 
     });
   } catch (error) {
     next(error);
@@ -131,7 +131,7 @@ router.get('/list', async (req, res, next) => {
   try {
     const sites = await WebsiteGenerationService.list();
     const sitesWithDeployment = sites.map(site => buildWebsiteResponse(site));
-    res.json({ success: true, sites: sitesWithDeployment });
+    res.json({ success: true, data: { sites: sitesWithDeployment } });
   } catch (error) {
     next(error);
   }
@@ -148,7 +148,7 @@ router.post('/:slug/start', async (req, res, next) => {
     const live = await GeneratedSiteManager.start(slug, port);
     res.json({ 
       success: true, 
-      website: buildWebsiteResponse({ slug, ...live, status: 'running' }) 
+      data: { website: buildWebsiteResponse({ slug, ...live, status: 'running' }) } 
     });
   } catch (error) {
     next(error);
@@ -165,7 +165,7 @@ router.post('/:slug/stop', async (req, res, next) => {
     const result = await GeneratedSiteManager.stop(slug);
     res.json({ 
       success: true, 
-      website: buildWebsiteResponse({ slug, ...result, status: 'stopped' }) 
+      data: { website: buildWebsiteResponse({ slug, ...result, status: 'stopped' }) } 
     });
   } catch (error) {
     next(error);
@@ -205,7 +205,7 @@ router.post('/:slug/regenerate', async (req, res, next) => {
         start: options.start !== false,
         regenerateMode: regenerateMode,
       });
-      return res.json({ success: true, website: buildWebsiteResponse(result) });
+      return res.json({ success: true, data: { website: buildWebsiteResponse(result) } });
     }
 
     // Regenerate from stored config with mode control
@@ -231,7 +231,7 @@ router.post('/:slug/regenerate', async (req, res, next) => {
     await GeneratedSiteManager.runBuild(slug);
     const port = await GeneratedSiteManager.allocatePort(slug);
     const live = await GeneratedSiteManager.start(slug, port);
-    res.json({ success: true, website: buildWebsiteResponse({ slug, port: live.port, url: live.url, status: 'running' }) });
+    res.json({ success: true, data: { website: buildWebsiteResponse({ slug, port: live.port, url: live.url, status: 'running' }) } });
   } catch (error) {
     next(error);
   }
@@ -245,7 +245,7 @@ router.delete('/:slug', async (req, res, next) => {
   try {
     const { slug } = req.params;
     const result = await GeneratedSiteManager.remove(slug);
-    res.json({ success: true, website: buildWebsiteResponse({ slug, ...result, status: 'stopped' }) });
+    res.json({ success: true, data: { website: buildWebsiteResponse({ slug, ...result, status: 'stopped' }) } });
   } catch (error) {
     next(error);
   }
