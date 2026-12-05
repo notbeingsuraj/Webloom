@@ -1,14 +1,15 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Compass, Globe2, LayoutDashboard, Mail, Plus, Sparkles, Zap } from 'lucide-react';
+import { Compass, Globe2, LayoutDashboard, Mail, Plus, Sparkles, Zap, FileText, Settings as SettingsIcon } from 'lucide-react';
 import Navbar from './Navbar';
 import { cn } from '../lib/utils';
 
 const NAV_ITEMS = [
-  { label: 'Overview', to: '/', icon: LayoutDashboard, match: (p: string) => p === '/' },
+  { label: 'Dashboard', to: '/', icon: LayoutDashboard, match: (p: string) => p === '/' },
+  { label: 'Leads', to: '/leads', icon: Compass, match: (p: string) => p === '/leads' },
   { label: 'Analyse', to: '/leads/new', icon: Sparkles, match: (p: string) => p === '/leads/new' },
   { label: 'Websites', to: '/websites', icon: Globe2, match: (p: string) => p === '/websites' },
-  { label: 'Pricing', to: '/pricing', icon: Zap, match: (p: string) => p === '/pricing' },
-  { label: 'Contact', to: '/contact', icon: Mail, match: (p: string) => p === '/contact' },
+  { label: 'Reports', to: '/reports', icon: FileText, match: (p: string) => p === '/reports' },
+  { label: 'Settings', to: '/settings', icon: SettingsIcon, match: (p: string) => p === '/settings' },
 ];
 
 export default function Layout() {
