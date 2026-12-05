@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ExternalLink, Globe, Loader, MapPin, Play, Plus, RefreshCw, Square, Trash2,
@@ -10,6 +10,7 @@ import usePageMetadata from '../hooks/usePageMetadata';
 import websiteService, { type GeneratedSite, type GeneratePayload, type DeploymentStatus } from '../services/websiteService';
 import api from '../services/api';
 import { cls, frac } from '../lib/cls';
+import DeploymentStatus from '../components/DeploymentStatus';
 
 interface AnalyzedBusiness {
   identity: { name: string | null; category?: string | null; description?: string | null };
@@ -30,25 +31,6 @@ const styles = {
   chip: 'inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1.5 text-xs font-medium text-muted-foreground',
 };
 
-function DeploymentStatusBadge({ status }: { status: DeploymentStatus }) {
-  const statusConfig: Record<DeploymentStatus, { label: string; icon: React.ReactNode; className: string }> = {
-    building: { label: 'Building…', icon: <Loader className="h-3 w-3 animate-spin" />, className: 'bg-blue-100 text-blue-800' },
-    deploying: { label: 'Deploying…', icon: <Rocket className="h-3 w-3 animate-spin" />, className: 'bg-blue-100 text-blue-800' },
-    deployed: { label: 'Live', icon: <CheckCircle2 className="h-3 w-3" />, className: 'bg-green-100 text-green-800' },
-    failed: { label: 'Failed', icon: <AlertCircle className="h-3 w-3" />, className: 'bg-red-100 text-red-800' },
-    running_local: { label: 'Local', icon: <Server className="h-3 w-3" />, className: 'bg-primary/10 text-primary' },
-    stopped: { label: 'Stopped', icon: <Square className="h-3 w-3" />, className: 'bg-gray-100 text-gray-800' },
-  };
-
-  const config = statusConfig[status] || statusConfig.stopped;
-  return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${config.className}`}>
-      {config.icon}
-      {config.label}
-    </span>
-  );
-}
-
 function SiteActions({ 
   site, 
   startMutation, 
@@ -56,7 +38,9 @@ function SiteActions({
   regenerateMutation, 
   removeMutation, 
   queryClient,
-  busy 
+  busy,
+  handleDeploy,
+  handleRetry
 }: { 
   site: GeneratedSite;
   startMutation: ReturnType<typeof useMutation>;
@@ -65,51 +49,24 @@ function SiteActions({
   removeMutation: ReturnType<typeof useMutation>;
   queryClient: ReturnType<typeof useQueryClient>;
   busy: boolean;
+  handleDeploy: (slug: string) => void;
+  handleRetry: (slug: string) => void;
 }) {
-  const displayUrl = websiteService.getDisplayUrl(site);
-  const displayLabel = websiteService.getDisplayLabel(site);
-  const isRunningLocal = site.deploymentStatus === 'running_local';
-  const isDeployed = site.deploymentStatus === 'deployed';
-  const isFailed = site.deploymentStatus === 'failed';
-  const isStopped = site.deploymentStatus === 'stopped';
-  const isBuilding = site.deploymentStatus === 'building' || site.deploymentStatus === 'deploying';
-
   const openWebsite = (url?: string | null) => {
     if (url) window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {displayUrl && (
-        <Button size="sm" leadingIcon={<ExternalLink className="h-4 w-4" />} onClick={() => openWebsite(displayUrl)}>
-          {isDeployed ? 'Open' : 'Open Local'}
-        </Button>
-      )}
-      {isRunningLocal && (
-        <Button size="sm" variant="secondary" leadingIcon={<Square className="h-4 w-4" />} onClick={() => stopMutation.mutate(site.slug)}>
-          Stop
-        </Button>
-      )}
-      {isStopped && !busy && (
-        <Button size="sm" leadingIcon={<Play className="h-4 w-4" />} onClick={() => startMutation.mutate(site.slug)}>
-          Start
-        </Button>
-      )}
-      {!isBuilding && !busy && (
-        <Button size="sm" variant="secondary" leadingIcon={<RefreshCw className="h-4 w-4" />} onClick={() => regenerateMutation.mutate(site.slug)}>
-          Regenerate
-        </Button>
-      )}
-      {isFailed && !busy && (
-        <Button size="sm" variant="secondary" leadingIcon={<RefreshCw className="h-4 w-4" />} onClick={() => regenerateMutation.mutate(site.slug)}>
-          Retry
-        </Button>
-      )}
-      <Button size="sm" variant="destructive" leadingIcon={<Trash2 className="h-4 w-4" />} onClick={() => {
-        if (window.confirm(`Delete generated site "${site.slug}"?`)) removeMutation.mutate(site.slug);
-      }}>
-        Delete
-      </Button>
+      <DeploymentStatus
+        site={site}
+        onDeploy={handleDeploy}
+        onOpen={openWebsite}
+        onStartLocal={(slug) => startMutation.mutate(slug)}
+        onStop={(slug) => stopMutation.mutate(slug)}
+        onRetry={handleRetry}
+        polling={busy}
+      />
     </div>
   );
 }
@@ -124,11 +81,64 @@ export default function GeneratedSites() {
   const [mapsUrl, setMapsUrl] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [generated, setGenerated] = useState<{ slug: string; url?: string; port?: number; deploymentStatus?: DeploymentStatus } | null>(null);
+  const [pollingSlugs, setPollingSlugs] = useState<Set<string>>(new Set());
 
   const { data, isLoading } = useQuery({
     queryKey: ['generated-sites'],
     queryFn: websiteService.list,
   });
+
+  // Polling for deployment status
+  const pollDeployment = useCallback((slug: string) => {
+    if (pollingSlugs.has(slug)) return;
+    setPollingSlugs(prev => new Set(prev).add(slug));
+    
+    const poll = async () => {
+      try {
+        const { website } = await websiteService.getStatus(slug);
+        queryClient.setQueryData(['generated-sites'], (old: { sites: GeneratedSite[] } | undefined) => 
+          old ? { ...old, sites: old.sites.map(s => s.slug === slug ? website : s) } : old
+        );
+        
+        if (['deployed', 'failed'].includes(website.deploymentStatus)) {
+          setPollingSlugs(prev => { const n = new Set(prev); n.delete(slug); return n; });
+          return;
+        }
+        if (pollingSlugs.has(slug)) {
+          setTimeout(poll, 5000);
+        }
+      } catch {
+        if (pollingSlugs.has(slug)) {
+          setTimeout(poll, 5000);
+        }
+      }
+    };
+    poll();
+  }, [pollingSlugs, queryClient]);
+
+  // Handle deploy (stub)
+  const handleDeploy = useCallback(async (slug: string) => {
+    // Optimistic update: set status to 'deploying'
+    queryClient.setQueryData(['generated-sites'], (old: { sites: GeneratedSite[] } | undefined) => 
+      old ? { ...old, sites: old.sites.map(s => s.slug === slug ? { ...s, deploymentStatus: 'deploying' } : s) } : old
+    );
+    
+    try {
+      // TODO: Call websiteService.deploy(slug) when backend endpoint exists
+      // await websiteService.deploy(slug);
+      console.log('Deploy triggered for', slug);
+      // Start polling for status updates
+      pollDeployment(slug);
+    } catch (error) {
+      // Revert on error
+      queryClient.invalidateQueries({ queryKey: ['generated-sites'] });
+    }
+  }, [queryClient, pollDeployment]);
+
+  // Handle retry (regenerate)
+  const handleRetry = useCallback((slug: string) => {
+    regenerateMutation.mutate(slug);
+  }, [regenerateMutation]);
 
   const generateMutation = useMutation({
     mutationFn: async (payload: GeneratePayload) => {
@@ -206,6 +216,15 @@ export default function GeneratedSites() {
   const sites: GeneratedSite[] = data?.sites ?? [];
   const busy = generateMutation.isPending || startMutation.isPending || regenerateMutation.isPending;
 
+  // Auto-start polling for sites that are building/deploying
+  useEffect(() => {
+    sites.forEach(site => {
+      if (['building', 'deploying'].includes(site.deploymentStatus)) {
+        pollDeployment(site.slug);
+      }
+    });
+  }, [sites, pollDeployment]);
+
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <header className={styles.card}>
@@ -281,21 +300,17 @@ export default function GeneratedSites() {
             <div>
               <p className={styles.eyebrow}>Just generated</p>
               <p className="text-lg font-semibold tracking-[-0.04em] text-foreground">{generated.slug}</p>
-              <div className="flex items-center gap-2 mt-1">
-                <DeploymentStatusBadge status={generated.deploymentStatus || 'running_local'} />
-                <p className="text-sm text-muted-foreground">{generated.url}</p>
-              </div>
+              <DeploymentStatus
+                site={{ ...generated, deploymentStatus: generated.deploymentStatus || 'running_local' } as GeneratedSite}
+                onDeploy={handleDeploy}
+                onOpen={(url) => { if (url) window.open(url, '_blank', 'noopener,noreferrer'); }}
+                onStartLocal={(slug) => startMutation.mutate(slug)}
+                onStop={(slug) => stopMutation.mutate(slug)}
+                onRetry={handleRetry}
+                polling={busy}
+              />
             </div>
           </div>
-          <SiteActions
-            site={{ ...generated, deploymentStatus: generated.deploymentStatus || 'running_local' } as GeneratedSite}
-            startMutation={startMutation}
-            stopMutation={stopMutation}
-            regenerateMutation={regenerateMutation}
-            removeMutation={removeMutation}
-            queryClient={queryClient}
-            busy={busy}
-          />
         </section>
       )}
 
@@ -322,23 +337,17 @@ export default function GeneratedSites() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-foreground">{site.slug}</p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <DeploymentStatusBadge status={site.deploymentStatus} />
-                      <p className="text-xs text-muted-foreground">
-                        {websiteService.getDisplayUrl(site) || `Port ${site.port ?? '—'}`}
-                      </p>
-                    </div>
+                    <DeploymentStatus
+                      site={site}
+                      onDeploy={handleDeploy}
+                      onOpen={(url) => { if (url) window.open(url, '_blank', 'noopener,noreferrer'); }}
+                      onStartLocal={(slug) => startMutation.mutate(slug)}
+                      onStop={(slug) => stopMutation.mutate(slug)}
+                      onRetry={handleRetry}
+                      polling={busy}
+                    />
                   </div>
                 </div>
-                <SiteActions
-                  site={site}
-                  startMutation={startMutation}
-                  stopMutation={stopMutation}
-                  regenerateMutation={regenerateMutation}
-                  removeMutation={removeMutation}
-                  queryClient={queryClient}
-                  busy={busy}
-                />
               </div>
             ))}
           </div>

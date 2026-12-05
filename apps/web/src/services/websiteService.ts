@@ -115,6 +115,36 @@ export const websiteService = {
 
   /** Get the display label for a site (environment-aware). */
   getDisplayLabel,
+
+  /** Trigger deployment to hosting provider (stub for future integration). */
+  async deploy(slug: string) {
+    const response = await api.post<{ success: boolean; website: GeneratedSite }>(`/website/${slug}/deploy`);
+    return response.data;
+  },
+
+  /** Get current deployment status for a site. */
+  async getStatus(slug: string) {
+    const response = await api.get<{ success: boolean; website: GeneratedSite }>(`/website/${slug}/status`);
+    return response.data;
+  },
+
+  /** Poll deployment status until terminal state. */
+  async pollDeployment(slug: string, onUpdate: (site: GeneratedSite) => void, intervalMs = 5000, timeoutMs = 300000) {
+    const start = Date.now();
+    const poll = async () => {
+      try {
+        const { website } = await this.getStatus(slug);
+        onUpdate(website);
+        if (['deployed', 'failed'].includes(website.deploymentStatus)) return;
+        if (Date.now() - start > timeoutMs) return;
+        setTimeout(poll, intervalMs);
+      } catch {
+        // Ignore poll errors, retry
+        setTimeout(poll, intervalMs);
+      }
+    };
+    poll();
+  },
 };
 
 export default websiteService;
