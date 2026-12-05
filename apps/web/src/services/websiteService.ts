@@ -34,10 +34,22 @@ export interface GenerateWebsiteResponse {
   error?: string;
 }
 
+export interface AnalyzedBusiness {
+  identity: { name: string | null; category?: string | null; description?: string | null };
+  contact: { phone?: string | null; email?: string | null; website?: string | null };
+  location: { address?: string | null; city?: string | null; state?: string | null; country?: string | null; coordinates?: { lat: number; lng: number } | null };
+  openingHours?: Record<string, unknown> | null;
+  rating?: number | null;
+  reviewCount?: number | null;
+  source?: { providers?: Record<string, string | null | boolean> };
+  confidence?: { overall: number; byField?: Record<string, number> };
+  provenance?: Record<string, unknown>;
+}
+
 export interface GeneratePayload {
   googleMapsUrl?: string;
   /** Pre-analyzed business intelligence object (requires identity.name). */
-  business?: unknown;
+  business?: AnalyzedBusiness;
   name?: string;
   city?: string;
   state?: string;
@@ -72,6 +84,12 @@ function getDisplayLabel(site: GeneratedSite): string {
 }
 
 export const websiteService = {
+  /** Analyze a Google Maps URL to build verified business profile (without generating website). */
+  async analyze(googleMapsUrl: string): Promise<{ success: boolean; business: AnalyzedBusiness }> {
+    const response = await api.post<{ success: boolean; business: AnalyzedBusiness }>('/business/analyze', { googleMapsUrl });
+    return response.data;
+  },
+
   /** Generate a local website (from a Google Maps URL or pre-analyzed business). */
   async generate(payload: GeneratePayload, onStatus?: (message: string) => void) {
     onStatus?.('Generating website…');

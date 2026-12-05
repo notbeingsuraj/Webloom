@@ -2,15 +2,16 @@ import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ExternalLink, Globe, Loader, MapPin, Play, Plus, RefreshCw, Square, Trash2,
-  CheckCircle2, AlertCircle, Clock, Rocket, Server,
+  CheckCircle2, AlertCircle, Clock, Rocket, Server, X, ChevronLeft, Sparkles,
 } from 'lucide-react';
 import Button from '../components/ui/Button';
 import StatusBadge from '../components/ui/StatusBadge';
 import usePageMetadata from '../hooks/usePageMetadata';
-import websiteService, { type GeneratedSite, type GeneratePayload, type DeploymentStatus } from '../services/websiteService';
+import websiteService, { type GeneratedSite, type GeneratePayload, type DeploymentStatus, type AnalyzedBusiness } from '../services/websiteService';
 import api from '../services/api';
 import { cls, frac } from '../lib/cls';
 import DeploymentStatus from '../components/DeploymentStatus';
+import BusinessProfilePreview from '../components/BusinessProfilePreview';
 
 interface AnalyzedBusiness {
   identity: { name: string | null; category?: string | null; description?: string | null };
@@ -22,6 +23,8 @@ interface AnalyzedBusiness {
   source?: { providers?: Record<string, string | null | boolean> };
 }
 
+type FlowStep = 'idle' | 'analyzing' | 'verifying' | 'generating' | 'generated';
+
 const styles = {
   card: 'wl-card p-6',
   eyebrow: 'text-[11px] uppercase tracking-[0.18em] text-muted-foreground',
@@ -30,6 +33,13 @@ const styles = {
   stat: 'rounded-2xl border border-border bg-card p-4 shadow-sm',
   chip: 'inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1.5 text-xs font-medium text-muted-foreground',
 };
+
+const generationSteps: Array<{ key: string; label: string; description: string }> = [
+  { key: 'profile', label: 'Preparing verified profile…', description: 'Structuring business data for generation' },
+  { key: 'structure', label: 'Generating website structure…', description: 'Creating pages, components, and layout' },
+  { key: 'build', label: 'Building static assets…', description: 'Compiling HTML, CSS, and JavaScript' },
+  { key: 'server', label: 'Starting preview server…', description: 'Launching local development server' },
+];
 
 function SiteActions({ 
   site, 
@@ -75,13 +85,18 @@ export default function GeneratedSites() {
   usePageMetadata({
     title: 'Webloom | Generated Websites',
     description: 'Manage generated websites from business analyses.',
-    noindex: true, // authenticated product surface
+    noindex: true,
   });
   const queryClient = useQueryClient();
   const [mapsUrl, setMapsUrl] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [generated, setGenerated] = useState<{ slug: string; url?: string; port?: number; deploymentStatus?: DeploymentStatus } | null>(null);
   const [pollingSlugs, setPollingSlugs] = useState<Set<string>>(new Set());
+  
+  // New flow state
+  const [flowStep, setFlowStep] = useState<FlowStep>('idle');
+  const [analyzedBusiness, setAnalyzedBusiness] = useState<AnalyzedBusiness | null>(null);
+  const [generationProgress, setGenerationProgress] = useState(0);
 
   const { data, isLoading } = useQuery({
     queryKey: ['generated-sites'],
@@ -118,19 +133,14 @@ export default function GeneratedSites() {
 
   // Handle deploy (stub)
   const handleDeploy = useCallback(async (slug: string) => {
-    // Optimistic update: set status to 'deploying'
     queryClient.setQueryData(['generated-sites'], (old: { sites: GeneratedSite[] } | undefined) => 
       old ? { ...old, sites: old.sites.map(s => s.slug === slug ? { ...s, deploymentStatus: 'deploying' } : s) } : old
     );
     
     try {
-      // TODO: Call websiteService.deploy(slug) when backend endpoint exists
-      // await websiteService.deploy(slug);
       console.log('Deploy triggered for', slug);
-      // Start polling for status updates
       pollDeployment(slug);
     } catch (error) {
-      // Revert on error
       queryClient.invalidateQueries({ queryKey: ['generated-sites'] });
     }
   }, [queryClient, pollDeployment]);
@@ -140,21 +150,52 @@ export default function GeneratedSites() {
     regenerateMutation.mutate(slug);
   }, [regenerateMutation]);
 
-  const generateMutation = useMutation({
-    mutationFn: async (payload: GeneratePayload) => {
-      setStatusMessage('Analyzing business…');
-      // Step 1: analyze the Google Maps URL to build the verified profile.
-      const analyze = await api.post<{ success: boolean; business: AnalyzedBusiness }>('/business/analyze', payload);
-      const business = analyze.data.business;
-      if (!analyze.data.success || !business?.identity?.name) {
-        throw new Error('Analysis returned no business data.');
-      }
-      setStatusMessage('Verified profile ready — generating website…');
-      // Step 2: generate using the verified server-side profile (no client facts).
-      const res = await websiteService.generate({ business }, (m) => setStatusMessage(m));
-      return { res, business };
+  // Flow: Step 1 - Analyze
+  const analyzeMutation = useMutation({
+    mutationFn: async (googleMapsUrl: string) => {
+      setStatusMessage('Finding business on Maps…');
+      // Small delay to show progress
+      await new Promise(r => setTimeout(r, 500));
+      setStatusMessage('Extracting verified data…');
+      await new Promise(r => setTimeout(r, 500));
+      setStatusMessage('Building profile…');
+      const result = await websiteService.analyze(googleMapsUrl);
+      return result;
     },
-    onSuccess: ({ res, business }) => {
+    onSuccess: (result) => {
+      if (result.success && result.business) {
+        setAnalyzedBusiness(result.business);
+        setFlowStep('verifying');
+        setStatusMessage('');
+      }
+    },
+    onError: (e: Error) => {
+      setFlowStep('idle');
+      setStatusMessage(`Analysis failed: ${e.message}`);
+    },
+  });
+
+  // Flow: Step 3 - Generate
+  const generateMutation = useMutation({
+    mutationFn: async (business: AnalyzedBusiness) => {
+      setGenerationProgress(0);
+      setStatusMessage('Preparing verified profile…');
+      // Simulate progress updates
+      const progressInterval = setInterval(() => {
+        setGenerationProgress(prev => Math.min(prev + 10, 30));
+      }, 800);
+      
+      const res = await websiteService.generate({ business }, (m) => {
+        if (m.includes('structure')) setGenerationProgress(40);
+        else if (m.includes('Building') || m.includes('assets')) setGenerationProgress(70);
+        else if (m.includes('Starting') || m.includes('server')) setGenerationProgress(90);
+      });
+      
+      clearInterval(progressInterval);
+      setGenerationProgress(100);
+      return res;
+    },
+    onSuccess: (res) => {
       const w = res.website;
       if (w?.slug) {
         setGenerated({ 
@@ -163,11 +204,13 @@ export default function GeneratedSites() {
           port: w.port ?? undefined,
           deploymentStatus: w.deploymentStatus 
         });
+        setFlowStep('generated');
       }
-      setStatusMessage(`Website ready: ${business?.identity?.name || w?.slug}.`);
+      setStatusMessage(`Website ready: ${w?.slug}.`);
       queryClient.invalidateQueries({ queryKey: ['generated-sites'] });
     },
     onError: (e: Error) => {
+      setFlowStep('verifying');
       setStatusMessage(`Generation failed: ${e.message}`);
     },
   });
@@ -214,7 +257,7 @@ export default function GeneratedSites() {
   });
 
   const sites: GeneratedSite[] = data?.sites ?? [];
-  const busy = generateMutation.isPending || startMutation.isPending || regenerateMutation.isPending;
+  const busy = analyzeMutation.isPending || generateMutation.isPending || startMutation.isPending || regenerateMutation.isPending;
 
   // Auto-start polling for sites that are building/deploying
   useEffect(() => {
@@ -224,6 +267,163 @@ export default function GeneratedSites() {
       }
     });
   }, [sites, pollDeployment]);
+
+  // Reset flow when going back to idle
+  const handleCancel = useCallback(() => {
+    setFlowStep('idle');
+    setAnalyzedBusiness(null);
+    setStatusMessage('');
+    setMapsUrl('');
+  }, []);
+
+  const handleVerifyConfirm = useCallback(() => {
+    if (analyzedBusiness) {
+      setFlowStep('generating');
+      generateMutation.mutate(analyzedBusiness);
+    }
+  }, [analyzedBusiness, generateMutation]);
+
+  const handleEditUrl = useCallback(() => {
+    setFlowStep('idle');
+    setAnalyzedBusiness(null);
+  }, []);
+
+  const handleGenerateNew = useCallback(() => {
+    setGenerated(null);
+    setFlowStep('idle');
+  }, []);
+
+  // Render functions for each flow step
+  const renderIdle = () => (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!mapsUrl.trim()) return;
+        analyzeMutation.mutate(mapsUrl.trim());
+      }}
+      className="space-y-4"
+    >
+      <div>
+        <label className={styles.label} htmlFor="maps-url">Google Maps URL</label>
+        <div className="relative">
+          <MapPin className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+          <input
+            id="maps-url"
+            type="url"
+            required
+            className={`${styles.field} pl-12`}
+            placeholder="https://maps.google.com/?cid=123456789"
+            value={mapsUrl}
+            onChange={(e) => setMapsUrl(e.target.value)}
+          />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={busy || !mapsUrl.trim()} leadingIcon={busy ? <Loader className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}>
+          {busy ? 'Analyzing…' : 'Analyze Business'}
+        </Button>
+        {statusMessage && (
+          <span className="text-sm text-muted-foreground">{statusMessage}</span>
+        )}
+      </div>
+    </form>
+  );
+
+  const renderAnalyzing = () => (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        <Loader className="h-8 w-8 animate-spin text-primary" />
+        <div>
+          <p className="font-medium text-foreground">Analyzing business…</p>
+          <p className="text-sm text-muted-foreground">{statusMessage}</p>
+        </div>
+      </div>
+      <Button variant="secondary" onClick={() => { analyzeMutation.reset(); setFlowStep('idle'); }} leadingIcon={<X className="h-4 w-4" />}>
+        Cancel
+      </Button>
+    </div>
+  );
+
+  const renderVerifying = () => (
+    analyzedBusiness && (
+      <BusinessProfilePreview
+        business={analyzedBusiness}
+        onConfirm={handleVerifyConfirm}
+        onCancel={handleEditUrl}
+      />
+    )
+  );
+
+  const renderGenerating = () => (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        <Loader className="h-8 w-8 animate-spin text-primary" />
+        <div>
+          <p className="font-medium text-foreground">Generating website…</p>
+          <p className="text-sm text-muted-foreground">{statusMessage}</p>
+        </div>
+      </div>
+      <div className="space-y-3">
+        {generationSteps.map((step, index) => {
+          const isComplete = generationProgress > (index + 1) * 25;
+          const isCurrent = generationProgress > index * 25 && generationProgress <= (index + 1) * 25;
+          return (
+            <div key={step.key} className="flex items-center gap-3 text-sm transition-colors">
+              <div className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium ${isComplete ? 'bg-primary text-primary-foreground' : isCurrent ? 'bg-primary/10 text-primary animate-pulse' : 'bg-secondary text-muted-foreground'}`}>
+                {isComplete ? <CheckCircle2 className="h-4 w-4" /> : index + 1}
+              </div>
+              <div className="flex-1">
+                <p className={`font-medium ${isCurrent ? 'text-foreground' : 'text-muted-foreground'}`}>{step.label}</p>
+                <p className="text-[11px] text-muted-foreground">{step.description}</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="h-2 bg-secondary rounded-full overflow-hidden">
+        <div className="h-full bg-primary transition-all duration-500" style={{ width: `${generationProgress}%` }} />
+      </div>
+    </div>
+  );
+
+  const renderGenerated = () => (
+    generated && generated.url && (
+      <section className={cls(styles.card, 'flex flex-wrap items-center justify-between gap-4 border-emerald-200', frac('bg-verified', '10'))}>
+        <div className="flex items-center gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
+            <Globe className="h-6 w-6" />
+          </div>
+          <div>
+            <p className={styles.eyebrow}>Just generated</p>
+            <p className="text-lg font-semibold tracking-[-0.04em] text-foreground">{generated.slug}</p>
+            <DeploymentStatus
+              site={{ ...generated, deploymentStatus: generated.deploymentStatus || 'running_local' } as GeneratedSite}
+              onDeploy={handleDeploy}
+              onOpen={(url) => { if (url) window.open(url, '_blank', 'noopener,noreferrer'); }}
+              onStartLocal={(slug) => startMutation.mutate(slug)}
+              onStop={(slug) => stopMutation.mutate(slug)}
+              onRetry={handleRetry}
+              polling={busy}
+            />
+          </div>
+        </div>
+        <Button size="sm" variant="secondary" leadingIcon={<Plus className="h-4 w-4" />} onClick={handleGenerateNew}>
+          Generate Another
+        </Button>
+      </section>
+    )
+  );
+
+  // Render the flow
+  const renderFlow = () => {
+    switch (flowStep) {
+      case 'idle': return renderIdle();
+      case 'analyzing': return renderAnalyzing();
+      case 'verifying': return renderVerifying();
+      case 'generating': return renderGenerating();
+      case 'generated': return renderGenerated();
+    }
+  };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -246,73 +446,29 @@ export default function GeneratedSites() {
         </div>
       </header>
 
-      {/* Generate form */}
+      {/* Generation Flow */}
       <section className={styles.card}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!mapsUrl.trim()) return;
-            generateMutation.mutate({ googleMapsUrl: mapsUrl.trim() });
-          }}
-          className="space-y-4"
-        >
-          <div>
-            <label className={styles.label} htmlFor="maps-url">Google Maps URL</label>
-            <div className="relative">
-              <MapPin className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-              <input
-                id="maps-url"
-                type="url"
-                required
-                className={`${styles.field} pl-12`}
-                placeholder="https://maps.google.com/?cid=123456789"
-                value={mapsUrl}
-                onChange={(e) => setMapsUrl(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={busy || !mapsUrl.trim()} leadingIcon={busy ? <Loader className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}>
-              {busy ? 'Working…' : 'Analyze & Generate Website'}
-            </Button>
-            {statusMessage && (
-              <span className="text-sm text-muted-foreground">{statusMessage}</span>
+        <div className="mb-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            {['analyzing', 'verifying', 'generating'].includes(flowStep) && (
+              <Loader className="h-4 w-4 animate-spin text-primary" />
             )}
+            <h2 className="text-xl font-bold tracking-[-0.04em] text-foreground">
+              {flowStep === 'idle' && 'Analyze & Generate'}
+              {flowStep === 'analyzing' && 'Analyzing Business'}
+              {flowStep === 'verifying' && 'Verify Business Profile'}
+              {flowStep === 'generating' && 'Generating Website'}
+              {flowStep === 'generated' && 'Website Generated'}
+            </h2>
           </div>
-        </form>
-
-        {generateMutation.isPending && (
-          <div className="mt-5 rounded-xl border border-border bg-secondary p-4" role="status" aria-live="polite">
-            <div className="flex items-center gap-3">
-              <Loader className="h-5 w-5 animate-spin text-primary" />
-              <p className="text-sm text-foreground">{statusMessage || 'Generating…'} This can take a minute (dependencies, Astro build, local server).</p>
-            </div>
-          </div>
-        )}
+          {flowStep !== 'idle' && flowStep !== 'generated' && (
+            <Button variant="ghost" size="sm" onClick={handleCancel} leadingIcon={<X className="h-4 w-4" />}>
+              Cancel
+            </Button>
+          )}
+        </div>
+        {renderFlow()}
       </section>
-
-      {generated && generated.url && (
-        <section className={cls(styles.card, 'flex flex-wrap items-center justify-between gap-4 border-emerald-200', frac('bg-verified', '10'))}>
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
-              <Globe className="h-6 w-6" />
-            </div>
-            <div>
-              <p className={styles.eyebrow}>Just generated</p>
-              <p className="text-lg font-semibold tracking-[-0.04em] text-foreground">{generated.slug}</p>
-              <DeploymentStatus
-                site={{ ...generated, deploymentStatus: generated.deploymentStatus || 'running_local' } as GeneratedSite}
-                onDeploy={handleDeploy}
-                onOpen={(url) => { if (url) window.open(url, '_blank', 'noopener,noreferrer'); }}
-                onStartLocal={(slug) => startMutation.mutate(slug)}
-                onStop={(slug) => stopMutation.mutate(slug)}
-                onRetry={handleRetry}
-                polling={busy}
-              />
-            </div>
-          </div>
-        </section>
-      )}
 
       {/* Generated sites list */}
       <section className={styles.card}>
