@@ -1,177 +1,123 @@
 import api from './api';
 import type { LeadGeneratedWebsite } from '../types/websiteSpecification';
 
+/**
+ * Full Lead interface matching backend leads.js response exactly.
+ * Backend fields: _id, leadName, internalNotes, customInstructions, status,
+ * source, businessName, businessCategory, location, contact, businessData,
+ * analysis, opportunityScore, createdAt, updatedAt
+ */
 export interface Lead {
   _id: string;
-  businessName: string;
-  leadName?: string | null;
-  businessCategory?: string;
-  status: string;
-  opportunityScore?: {
-    total: number;
-    priority: string;
-    status?: string;
-    explanation?: string;
+  leadName: string | null;
+  internalNotes: string;
+  customInstructions: string;
+  status: 'new' | 'qualified' | 'contacted' | 'won' | 'lost';
+  source: {
+    googleMapsUrl: string;
+    extractedAt: string;
+    providerTrace: Record<string, string | null | boolean>;
+    validation: { issues: Array<{ field: string; message: string; severity: string }> };
   };
-  location?: {
-    address?: string;
-    city?: string;
-    state?: string;
-  };
-  contact?: {
-    phone?: string;
-    email?: string;
-    website?: string;
-  };
-  businessData?: {
-    rating?: number | null;
-    reviewCount?: number | null;
-    services?: string[];
-    openingHours?: unknown;
-    reviews?: Array<{
-      rating?: number | null;
-      text?: string | null;
-      author?: string | null;
-      publishedAt?: string | null;
-      source?: string;
-      sourceUrl?: string | null;
-      provenance?: string | null;
-      confidence?: number;
-      verified?: boolean;
-      evidenceSnippet?: string | null;
-    }>;
-    reviewSummary?: string | null;
-    reputation?: {
-      rating?: number | null;
-      reviewCount?: number | null;
-      reviews?: Array<{
-        rating?: number | null;
-        text?: string | null;
-        author?: string | null;
-        publishedAt?: string | null;
-        source?: string;
-        sourceUrl?: string | null;
-        provenance?: string | null;
-        confidence?: number;
-        verified?: boolean;
+  businessName: string | null;
+  businessCategory: string | null;
+  location: { address: string | null; city: string | null; state: string | null; country: string | null; coordinates: { lat: number; lng: number } | null } | null;
+  contact: { phone: string | null; email: string | null; website: string | null } | null;
+  businessData: {
+    rating: number | null;
+    reviewCount: number | null;
+    services: string[];
+    openingHours: Record<string, unknown> | null;
+    trustSignals: string[];
+    facts: string[];
+    unknowns: string[];
+    reputation: {
+      rating: number | null;
+      reviewCount: number | null;
+      reviews: Array<{
+        rating: number | null;
+        text: string | null;
+        author: string | null;
+        publishedAt: string | null;
+        source: string;
+        sourceUrl: string | null;
+        provenance: string | null;
+        confidence: number;
+        verified: boolean;
+        evidenceSnippet: string | null;
       }>;
-      reviewSummary?: string | null;
-      sentiment?: { label?: string; positive?: number; negative?: number; neutral?: number } | null;
-      themes?: Array<{ theme?: string; confidence?: number; reviewCount?: number; example?: string | null } | string>;
-      provenance?: string | null;
-      confidence?: number | null;
-      status?: 'verified' | 'source_extracted' | 'ai_extracted_from_evidence' | 'partial' | 'unavailable' | 'conflicting' | null;
-      source?: string | null;
+      reviewSummary: string | null;
+      sentiment: { label: string; positive: number; negative: number; neutral: number } | null;
+      themes: Array<{ theme: string; confidence: number; reviewCount: number; example: string | null } | string>;
+      provenance: string | null;
+      confidence: number | null;
+      status: 'verified' | 'source_extracted' | 'ai_extracted_from_evidence' | 'partial' | 'unavailable' | 'conflicting' | null;
+      source: string | null;
+    } | null;
+    reviews: Array<{
+      rating: number | null;
+      text: string | null;
+      author: string | null;
+      publishedAt: string | null;
+      source: string;
+      sourceUrl: string | null;
+      provenance: string | null;
+      confidence: number;
+      verified: boolean;
+      evidenceSnippet: string | null;
+    }> | null;
+    reviewSummary: string | null;
+  };
+  analysis: {
+    businessData: unknown;
+    brandDNA: unknown | null;
+    audit: unknown | null;
+    brandStrategyStatus: string;
+    extractedAt: string;
+    refreshedAt?: string;
+    metrics: {
+      trustSignals: Array<string | { type: string; value: unknown; source: string | null; verified: boolean; verification: string | null; confidence: number | null }> | null;
+      facts: Array<{ claim: string; source: string; verified: boolean }>;
+      unknowns: string[];
+      digitalPresence: Record<string, unknown>;
+      positioning: unknown;
+      source: unknown;
     };
   };
-  analysis?: {
-    brandStrategyStatus?: string;
-    brandDNA?: {
-      businessIdentity?: Record<string, unknown>;
-      audience?: {
-        primary?: {
-          segment?: string;
-          demographics?: { ageRange?: string; income?: string; location?: string };
-          psychographics?: { values?: string[]; lifestyle?: string };
-        };
-        secondary?: Array<{ segment?: string }>;
-      };
-      customerIntent?: Array<{
-        intent?: string;
-        urgency?: string;
-        frequency?: string;
-      }> | string | null;
-      painPoints?: Array<{ pain?: string; severity?: string; source?: string }>;
-      purchaseTriggers?: Array<{
-        trigger?: string;
-        type?: string;
-        strength?: string;
-      }> | string | null;
-      services?: unknown;
-      competitiveAdvantages?: Array<{ advantage?: string; category?: string }>;
-      trustSignals?: unknown;
-      brandPersonality?: {
-        primary?: string[];
-        secondary?: string[];
-        avoid?: string[];
-        archetype?: string;
-      };
-      toneOfVoice?: {
-        characteristics?: string[];
-        doUse?: string[];
-        dontUse?: string[];
-      };
-      visualDirection?: {
-        mood?: string;
-        colorPalette?: {
-          primary?: string;
-          secondary?: string;
-          reasoning?: string;
-        };
-        imagery?: {
-          style?: string;
-          subjects?: string[];
-          avoid?: string[];
-        };
-        typography?: {
-          style?: string;
-          reasoning?: string;
-        };
-      } | string | null;
-      positioning?: {
-        statement?: string;
-        differentiation?: string;
-      };
-      websiteObjectives?: Array<{
-        objective?: string;
-        priority?: string;
-        metrics?: string[];
-      }> | string | null;
-      conversionStrategy?: {
-        primaryCTA?: { action?: string; text?: string; reasoning?: string };
-      };
-      strategicRecommendations?: Array<{ recommendation?: string; category?: string; impact?: string; effort?: string }>;
-      confidence?: Record<string, unknown>;
-    };
-    audit?: {
-      websiteExists?: boolean;
-      websiteUrl?: string;
-      overallScore?: number;
-      status?: string;
-      categories?: Record<string, { score?: number; notes?: string; verified?: boolean }>;
-      /** Audit list entries may be legacy strings OR structured objects
-       *  ({ area, description, severity }). Renderers must normalize —
-       *  never render entries raw as React children. */
-      strengths?: Array<string | { area?: string; description?: string; severity?: string }>;
-      weaknesses?: Array<string | { area?: string; description?: string; severity?: string }>;
-      criticalIssues?: Array<string | { area?: string; description?: string; severity?: string }>;
-      recommendations?: string[];
-      opportunityGap?: string | { description?: string; businessImpact?: string; competitivePosition?: string };
-    };
-    metrics?: {
-      /** Trust signal entries may be legacy strings OR structured objects
-       *  ({ type, value, source, verified, ... }). Renderers must normalize —
-       *  never render entries raw as React children. */
-      trustSignals?: Array<
-        | string
-        | {
-            type?: string;
-            value?: unknown;
-            source?: string | null;
-            verified?: boolean;
-            verification?: string | null;
-            confidence?: number | null;
-          }
-      > | null;
-      facts?: Array<{ claim?: string; source?: string; verified?: boolean }>;
-      unknowns?: string[];
-      digitalPresence?: Record<string, unknown>;
-      positioning?: unknown;
-      source?: unknown;
-    };
+  opportunityScore: {
+    total: number;
+    priority: 'high' | 'medium' | 'low';
+    status: 'complete' | 'preliminary';
+    explanation: string;
   };
-  generatedWebsite?: LeadGeneratedWebsite;
   createdAt: string;
+  updatedAt: string;
+  // REMOVED: generatedWebsite (not in backend lead object; use websiteService instead)
+}
+
+/**
+ * Minimal lead type for list views (from pagination response).
+ * Matches backend minimal lead shape from GET /api/leads
+ */
+export interface LeadListItem {
+  _id: string;
+  businessName: string | null;
+  businessCategory: string | null;
+  status: string;
+  opportunityScore: { total: number; priority: string; status?: string; explanation?: string };
+  location: { address: string | null; city: string | null; state: string | null; country: string | null; coordinates: { lat: number; lng: number } | null } | null;
+  contact: { phone: string | null; email: string | null; website: string | null } | null;
+  businessData: { rating: number | null; reviewCount: number | null; services: string[]; trustSignals: string[]; facts: string[]; unknowns: string[] } | null;
+  createdAt: string;
+}
+
+/**
+ * Paginated response type matching backend.
+ */
+export interface PaginatedResponse<T> {
+  success: true;
+  data: T[];
+  pagination: { page: number; limit: number; total: number; totalPages: number };
 }
 
 export interface CreateLeadData {
@@ -258,14 +204,15 @@ export const leadService = {
     return payload;
   },
 
-  async getLeads(params?: any) {
-    const response = await api.get('/leads', { params });
-    return this._unwrap<Lead[]>(response);
+  async getLeads(params?: { page?: number; limit?: number; status?: string }) {
+    const response = await api.get<PaginatedResponse<LeadListItem>>('/leads', { params });
+    // Interceptor unwraps to { data: LeadListItem[], pagination: {...} }
+    return response; // returns { data, pagination }
   },
 
   async getLead(id: string) {
     const response = await api.get(`/leads/${id}`);
-    return this._unwrap<Lead>(response);
+    return this._unwrap<Lead>(response); // returns full Lead object
   },
 
   async updateLead(id: string, data: Partial<Lead>) {
@@ -284,7 +231,7 @@ export const leadService = {
   },
 
   async generateBrandDNA(id: string) {
-    const response = await api.post(`/leads/${id}/brand-dna`);
+    const response = await api.post<{ success: true; data: unknown }>(`/leads/${id}/brand-dna`);
     return response.data;
   },
 
@@ -297,3 +244,5 @@ export const leadService = {
     return response.data;
   },
 };
+
+export default leadService;

@@ -757,7 +757,7 @@ return lead;
 
       {activeTab === 'Website' && (
         <WebsitePreview
-          website={lead?.generatedWebsite}
+          website={undefined} // generatedWebsite removed from Lead interface; use websiteService for website management
           isGenerating={generateWebsiteMutation.isPending}
           onGenerate={() => generateWebsiteMutation.mutate()}
           generateError={websiteGenerateError}

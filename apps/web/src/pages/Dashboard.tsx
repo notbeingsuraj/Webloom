@@ -24,12 +24,12 @@ export default function Dashboard() {
     queryFn: () => leadService.getDashboardStats(),
   });
 
-  const { data: leadsData } = useQuery({
-    queryKey: ['leads'],
-    queryFn: () => leadService.getLeads({ sort: '-createdAt' }),
+  const { data: leadsResponse } = useQuery({
+    queryKey: ['leads', { page: 1, limit: 20 }],
+    queryFn: () => leadService.getLeads({ page: 1, limit: 20 }),
   });
 
-  const leads = leadsData ?? [];
+  const leads = leadsResponse?.data ?? [];
   const highOpportunityLeads = stats?.highPriority ?? 0;
 
   const metrics = [
