@@ -174,9 +174,116 @@
 
 ---
 
+## Milestone 3: Frontend Recovery & Cyber Intelligence UI Transformation
+
+**Phase 3: Frontend Recovery & Cyber Intelligence UI Transformation**  
+**Goal:** Repair the complete broken Webloom pipeline (API connectivity, scraping endpoints, AI gateway reliability, website generation) and transform the frontend into a production-quality cyber-intelligence operations dashboard with real-time operational insights, pipeline monitoring, AI provider health, and business intelligence exploration.
+
+**Requirements:** [FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-13, FR-14, FR-15, FR-16, FR-17, FR-18, FR-19, FR-20, FR-21, FR-22, FR-23, FR-24, FR-25]
+
+**Plans:** 9 plans
+
+### Plans Created
+
+- [ ] 03-01-PLAN.md — API Connectivity & Request Reliability
+- [ ] 03-02-PLAN.md — Scraping API & Job Lifecycle
+- [ ] 03-03-PLAN.md — AI Gateway & Provider Resilience
+- [ ] 03-04-PLAN.md — Business Extraction & Evidence Integrity
+- [ ] 03-05-PLAN.md — Website Generation & Deployment Status Fix
+- [ ] 03-06-PLAN.md — Routing, Navigation & UI Polish
+- [ ] 03-07-PLAN.md — Error Handling & Loading States
+- [ ] 03-08-PLAN.md — Cyber-Intelligence Dashboard & Analytics
+- [ ] 03-09-PLAN.md — Testing, Verification & Production Hardening
+
+### Phase 3 Plans
+
+#### Plan 1: API Connectivity & Request Reliability
+**Objective:** Fix frontend API client to remove production localhost fallback, add request/response interceptors for error normalization, configure Vite dev proxy for /scraping and /health endpoints, and update environment configuration for production deployments.
+
+**Requirements:** FR-01, FR-02, FR-03
+
+#### Plan 2: Scraping API & Job Lifecycle
+**Objective:** Implement the missing backend scraping endpoints (POST/GET/DELETE/POST retry for /api/scraping/jobs) by creating a new route module that integrates with the existing ScrapingJobManager and GoogleMapsScraperAdapter, and mount it in the Express app.
+
+**Requirements:** FR-04, FR-05, FR-06, FR-07
+
+#### Plan 3: AI Gateway & Provider Resilience
+**Objective:** Audit and harden the AI provider abstraction layer with provider health checks, configurable timeouts, retry with exponential backoff and jitter, circuit breaker for failing providers, provider fallback with clear error classification (quota exhaustion, rate limiting, timeout, invalid credentials, provider outage), and request correlation IDs.
+
+**Requirements:** FR-08, FR-09, FR-10, FR-11
+
+#### Plan 4: Business Extraction & Evidence Integrity
+**Objective:** Verify and fix business analysis API contracts, ensure evidence provenance model is preserved (IDENTIFIED/DISCOVERED/VERIFIED/USER_PROVIDED), prevent AI from overwriting verified/user-provided fields without auditable override, and maintain confidence scores and evidence references throughout the pipeline.
+
+**Requirements:** FR-12, FR-13, FR-14
+
+#### Plan 5: Website Generation & Deployment Status Fix
+**Objective:** Fix the localhost preview URL problem by adding deployment status tracking to GeneratedSiteManager, distinguishing between local preview and public deployment, and updating frontend components to display deployment status instead of fabricating public URLs.
+
+**Requirements:** FR-15, FR-16, FR-17
+
+#### Plan 6: Routing, Navigation & UI Polish
+**Objective:** Add missing routes (/intelligence/business/:id, /website-generation alias), fix navigation links in Navbar for /dashboard, /operations, /intelligence/business, /websites, /generated-sites, fix back navigation, and ensure 404 page works correctly.
+
+**Requirements:** FR-18, FR-19, FR-20
+
+#### Plan 7: Error Handling & Loading States
+**Objective:** Implement comprehensive error handling across all UI components with normalized API errors, React Query error boundaries, retry controls, skeleton loaders, empty states, and no infinite spinners or silent failures.
+
+**Requirements:** FR-21, FR-22, FR-23
+
+#### Plan 8: Cyber-Intelligence Dashboard & Analytics
+**Objective:** Transform the frontend into a sophisticated intelligence operations platform with: global intelligence overview (real metrics), pipeline monitoring visualizer, analytics charts (throughput, latency, provider performance), live activity terminal, AI provider health panel, business intelligence explorer with filtering/search, and job details inspection page.
+
+**Requirements:** FR-24, FR-25
+
+#### Plan 9: Testing, Verification & Production Hardening
+**Objective:** Create/update tests for all critical paths (API connectivity, scraping jobs, AI fallback, website generation, routing), run TypeScript checks, production builds, backend tests, integration tests, and perform end-to-end verification with a real permitted business URL tracing from submission to final report.
+
+**Requirements:** FR-26, FR-27, FR-28, FR-29, FR-30
+
+---
+
+## Requirement Definitions
+
+| ID | Description |
+|----|-------------|
+| FR-01 | Frontend API client uses environment-aware baseURL (no localhost fallback in production) |
+| FR-02 | Frontend API client has request/response interceptors for error normalization and request ID tracing |
+| FR-03 | Vite dev proxy configured for /api, /scraping, and /health endpoints |
+| FR-04 | POST /api/scraping/jobs endpoint accepts queries + config, returns jobId with status |
+| FR-05 | GET /api/scraping/jobs/:id returns job status with progress, results, error |
+| FR-06 | DELETE /api/scraping/jobs/:id cancels in-progress job |
+| FR-07 | POST /api/scraping/jobs/:id/retry restarts failed job |
+| FR-08 | AI provider health checks implemented with /health/ai endpoint |
+| FR-09 | Configurable request timeouts per provider/capability |
+| FR-10 | Retry with exponential backoff + jitter, circuit breaker for repeated failures |
+| FR-11 | Provider fallback with clear error classification (quota, rate limit, timeout, auth, outage) |
+| FR-12 | Business analysis API contracts verified and matching frontend types |
+| FR-13 | Evidence provenance preserved (IDENTIFIED/DISCOVERED/VERIFIED/USER_PROVIDED) |
+| FR-14 | AI cannot overwrite verified/user-provided fields without auditable override |
+| FR-15 | Website generation returns deployment status (not localhost URLs as public) |
+| FR-16 | GeneratedSiteManager tracks deployment provider, public URL, preview URL, error |
+| FR-17 | Frontend displays deployment status badges, public URL when deployed, "local only" label for dev |
+| FR-18 | Routes added: /intelligence/business/:id, /website-generation (alias to /websites) |
+| FR-19 | Navbar links for /dashboard, /operations, /intelligence/business, /websites, /generated-sites |
+| FR-20 | Back navigation works, 404 page renders correctly |
+| FR-21 | API errors normalized to consistent structure with recoverable flag |
+| FR-22 | React Query error boundaries with retry logic for idempotent operations |
+| FR-23 | Skeleton loaders, empty states, error states on all list/detail views |
+| FR-24 | Dashboard shows real metrics: total businesses, verified, active jobs, completed reports, failed jobs, websites generated, avg processing time, success rate |
+| FR-25 | Pipeline monitor, analytics charts, live terminal, AI health panel, business explorer, job details |
+| FR-26 | Unit tests for API client, services, scraping flow, website generation |
+| FR-27 | Integration tests for API contracts, scraping job lifecycle |
+| FR-28 | Playwright E2E tests for critical flows (scraping, website gen, lead analysis) |
+| FR-29 | TypeScript checks pass, production build succeeds, backend tests pass |
+| FR-30 | End-to-end test with real business URL from submission to final report |
+
+---
+
 ## Future Phases (Post-MVP Validation)
 
-### Phase 3: Core Prospect Intelligence Engine (P0 Implementation)
+### Phase 4: Core Prospect Intelligence Engine (P0 Implementation)
 - Google Maps URL / CSV / website input handling
 - Business identity resolution with provenance
 - Multi-source verification (Geoapify + web extraction + official website)
