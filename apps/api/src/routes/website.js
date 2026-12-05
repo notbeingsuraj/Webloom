@@ -8,6 +8,49 @@ import CanonicalBusinessProfileService from '../services/CanonicalBusinessProfil
 const router = express.Router();
 
 /**
+ * Helper to map site status to deploymentStatus
+ */
+function getDeploymentStatus(site) {
+  if (!site) return 'stopped';
+  switch (site.status) {
+    case 'running':
+      return 'running_local';
+    case 'building':
+      return 'building';
+    case 'deploying':
+      return 'deploying';
+    case 'deployed':
+      return 'deployed';
+    case 'failed':
+      return 'failed';
+    default:
+      return 'stopped';
+  }
+}
+
+/**
+ * Helper to build website response object with deployment status fields
+ */
+function buildWebsiteResponse(site) {
+  const deploymentStatus = getDeploymentStatus(site);
+  const localUrl = site.url || (site.port ? `http://localhost:${site.port}` : null);
+  
+  return {
+    slug: site.slug,
+    port: site.port ?? null,
+    localUrl,
+    publicUrl: site.publicUrl ?? null,
+    deploymentStatus,
+    status: site.status,
+    startedAt: site.startedAt ?? null,
+    path: site.path ?? null,
+    pid: site.pid ?? null,
+    buildLogs: site.buildLogs ?? null,
+    deployedAt: site.deployedAt ?? null,
+  };
+}
+
+/**
  * POST /api/business/generate
  * Generate a local website from a Google Maps URL or a previously analyzed business.
  *
@@ -16,7 +59,7 @@ const router = express.Router();
  *   - business: object (pre-analyzed business intelligence; skips re-analysis)
  *   - options: { build, start } (default true)
  *
- * Returns: { success, website: { slug, path, port, url, status } }
+ * Returns: { success, website: { slug, path, port, url, status, deploymentStatus, localUrl, publicUrl } }
  */
 router.post('/generate', async (req, res, next) => {
   try {
@@ -71,7 +114,10 @@ router.post('/generate', async (req, res, next) => {
       skipAIDesign: options.skipAIDesign === true,
     });
 
-    res.json({ success: true, website: result });
+    res.json({ 
+      success: true, 
+      website: buildWebsiteResponse(result) 
+    });
   } catch (error) {
     next(error);
   }
@@ -84,7 +130,8 @@ router.post('/generate', async (req, res, next) => {
 router.get('/list', async (req, res, next) => {
   try {
     const sites = await WebsiteGenerationService.list();
-    res.json({ success: true, sites });
+    const sitesWithDeployment = sites.map(site => buildWebsiteResponse(site));
+    res.json({ success: true, sites: sitesWithDeployment });
   } catch (error) {
     next(error);
   }
@@ -99,7 +146,10 @@ router.post('/:slug/start', async (req, res, next) => {
     const { slug } = req.params;
     const port = await GeneratedSiteManager.allocatePort(slug);
     const live = await GeneratedSiteManager.start(slug, port);
-    res.json({ success: true, website: { slug, port: live.port, url: live.url, status: 'running' } });
+    res.json({ 
+      success: true, 
+      website: buildWebsiteResponse({ slug, ...live, status: 'running' }) 
+    });
   } catch (error) {
     next(error);
   }
@@ -113,7 +163,10 @@ router.post('/:slug/stop', async (req, res, next) => {
   try {
     const { slug } = req.params;
     const result = await GeneratedSiteManager.stop(slug);
-    res.json({ success: true, website: result });
+    res.json({ 
+      success: true, 
+      website: buildWebsiteResponse({ slug, ...result, status: 'stopped' }) 
+    });
   } catch (error) {
     next(error);
   }
@@ -152,7 +205,7 @@ router.post('/:slug/regenerate', async (req, res, next) => {
         start: options.start !== false,
         regenerateMode: regenerateMode,
       });
-      return res.json({ success: true, website: result });
+      return res.json({ success: true, website: buildWebsiteResponse(result) });
     }
 
     // Regenerate from stored config with mode control
@@ -178,7 +231,7 @@ router.post('/:slug/regenerate', async (req, res, next) => {
     await GeneratedSiteManager.runBuild(slug);
     const port = await GeneratedSiteManager.allocatePort(slug);
     const live = await GeneratedSiteManager.start(slug, port);
-    res.json({ success: true, website: { slug, port: live.port, url: live.url, status: 'running' } });
+    res.json({ success: true, website: buildWebsiteResponse({ slug, port: live.port, url: live.url, status: 'running' }) });
   } catch (error) {
     next(error);
   }
@@ -192,10 +245,13 @@ router.delete('/:slug', async (req, res, next) => {
   try {
     const { slug } = req.params;
     const result = await GeneratedSiteManager.remove(slug);
-    res.json({ success: true, website: result });
+    res.json({ success: true, website: buildWebsiteResponse({ slug, ...result, status: 'stopped' }) });
   } catch (error) {
     next(error);
   }
 });
+
+// TODO: Implement when hosting provider integrated
+// router.post('/:slug/deploy', async (req, res, next) => { ... });
 
 export default router;

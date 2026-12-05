@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ExternalLink, Globe, Loader, MapPin, Play, Plus, RefreshCw, Square, Trash2,
+  CheckCircle2, AlertCircle, Clock, Rocket, Server,
 } from 'lucide-react';
 import Button from '../components/ui/Button';
 import StatusBadge from '../components/ui/StatusBadge';
 import usePageMetadata from '../hooks/usePageMetadata';
-import websiteService, { type GeneratedSite, type GeneratePayload } from '../services/websiteService';
+import websiteService, { type GeneratedSite, type GeneratePayload, type DeploymentStatus } from '../services/websiteService';
 import api from '../services/api';
 import { cls, frac } from '../lib/cls';
 
@@ -29,6 +30,90 @@ const styles = {
   chip: 'inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-3 py-1.5 text-xs font-medium text-muted-foreground',
 };
 
+function DeploymentStatusBadge({ status }: { status: DeploymentStatus }) {
+  const statusConfig: Record<DeploymentStatus, { label: string; icon: React.ReactNode; className: string }> = {
+    building: { label: 'Building…', icon: <Loader className="h-3 w-3 animate-spin" />, className: 'bg-blue-100 text-blue-800' },
+    deploying: { label: 'Deploying…', icon: <Rocket className="h-3 w-3 animate-spin" />, className: 'bg-blue-100 text-blue-800' },
+    deployed: { label: 'Live', icon: <CheckCircle2 className="h-3 w-3" />, className: 'bg-green-100 text-green-800' },
+    failed: { label: 'Failed', icon: <AlertCircle className="h-3 w-3" />, className: 'bg-red-100 text-red-800' },
+    running_local: { label: 'Local', icon: <Server className="h-3 w-3" />, className: 'bg-primary/10 text-primary' },
+    stopped: { label: 'Stopped', icon: <Square className="h-3 w-3" />, className: 'bg-gray-100 text-gray-800' },
+  };
+
+  const config = statusConfig[status] || statusConfig.stopped;
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${config.className}`}>
+      {config.icon}
+      {config.label}
+    </span>
+  );
+}
+
+function SiteActions({ 
+  site, 
+  startMutation, 
+  stopMutation, 
+  regenerateMutation, 
+  removeMutation, 
+  queryClient,
+  busy 
+}: { 
+  site: GeneratedSite;
+  startMutation: ReturnType<typeof useMutation>;
+  stopMutation: ReturnType<typeof useMutation>;
+  regenerateMutation: ReturnType<typeof useMutation>;
+  removeMutation: ReturnType<typeof useMutation>;
+  queryClient: ReturnType<typeof useQueryClient>;
+  busy: boolean;
+}) {
+  const displayUrl = websiteService.getDisplayUrl(site);
+  const displayLabel = websiteService.getDisplayLabel(site);
+  const isRunningLocal = site.deploymentStatus === 'running_local';
+  const isDeployed = site.deploymentStatus === 'deployed';
+  const isFailed = site.deploymentStatus === 'failed';
+  const isStopped = site.deploymentStatus === 'stopped';
+  const isBuilding = site.deploymentStatus === 'building' || site.deploymentStatus === 'deploying';
+
+  const openWebsite = (url?: string | null) => {
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {displayUrl && (
+        <Button size="sm" leadingIcon={<ExternalLink className="h-4 w-4" />} onClick={() => openWebsite(displayUrl)}>
+          {isDeployed ? 'Open' : 'Open Local'}
+        </Button>
+      )}
+      {isRunningLocal && (
+        <Button size="sm" variant="secondary" leadingIcon={<Square className="h-4 w-4" />} onClick={() => stopMutation.mutate(site.slug)}>
+          Stop
+        </Button>
+      )}
+      {isStopped && !busy && (
+        <Button size="sm" leadingIcon={<Play className="h-4 w-4" />} onClick={() => startMutation.mutate(site.slug)}>
+          Start
+        </Button>
+      )}
+      {!isBuilding && !busy && (
+        <Button size="sm" variant="secondary" leadingIcon={<RefreshCw className="h-4 w-4" />} onClick={() => regenerateMutation.mutate(site.slug)}>
+          Regenerate
+        </Button>
+      )}
+      {isFailed && !busy && (
+        <Button size="sm" variant="secondary" leadingIcon={<RefreshCw className="h-4 w-4" />} onClick={() => regenerateMutation.mutate(site.slug)}>
+          Retry
+        </Button>
+      )}
+      <Button size="sm" variant="destructive" leadingIcon={<Trash2 className="h-4 w-4" />} onClick={() => {
+        if (window.confirm(`Delete generated site "${site.slug}"?`)) removeMutation.mutate(site.slug);
+      }}>
+        Delete
+      </Button>
+    </div>
+  );
+}
+
 export default function GeneratedSites() {
   usePageMetadata({
     title: 'Webloom | Generated Websites',
@@ -38,7 +123,7 @@ export default function GeneratedSites() {
   const queryClient = useQueryClient();
   const [mapsUrl, setMapsUrl] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
-  const [generated, setGenerated] = useState<{ slug: string; url?: string; port?: number } | null>(null);
+  const [generated, setGenerated] = useState<{ slug: string; url?: string; port?: number; deploymentStatus?: DeploymentStatus } | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['generated-sites'],
@@ -62,7 +147,12 @@ export default function GeneratedSites() {
     onSuccess: ({ res, business }) => {
       const w = res.website;
       if (w?.slug) {
-        setGenerated({ slug: w.slug, url: w.url ?? `http://localhost:${w.port}`, port: w.port ?? undefined });
+        setGenerated({ 
+          slug: w.slug, 
+          url: w.localUrl ?? w.publicUrl ?? `http://localhost:${w.port}`, 
+          port: w.port ?? undefined,
+          deploymentStatus: w.deploymentStatus 
+        });
       }
       setStatusMessage(`Website ready: ${business?.identity?.name || w?.slug}.`);
       queryClient.invalidateQueries({ queryKey: ['generated-sites'] });
@@ -76,7 +166,12 @@ export default function GeneratedSites() {
     mutationFn: websiteService.start,
     onSuccess: (r) => {
       const w = r.website;
-      setGenerated({ slug: w.slug, url: w.url ?? `http://localhost:${w.port}`, port: w.port ?? undefined });
+      setGenerated({ 
+        slug: w.slug, 
+        url: w.localUrl ?? w.publicUrl ?? `http://localhost:${w.port}`, 
+        port: w.port ?? undefined,
+        deploymentStatus: w.deploymentStatus 
+      });
       queryClient.invalidateQueries({ queryKey: ['generated-sites'] });
     },
   });
@@ -90,7 +185,12 @@ export default function GeneratedSites() {
     mutationFn: (slug: string) => websiteService.regenerate(slug),
     onSuccess: (r) => {
       const w = r.website;
-      setGenerated({ slug: w.slug, url: w.url ?? `http://localhost:${w.port}`, port: w.port ?? undefined });
+      setGenerated({ 
+        slug: w.slug, 
+        url: w.localUrl ?? w.publicUrl ?? `http://localhost:${w.port}`, 
+        port: w.port ?? undefined,
+        deploymentStatus: w.deploymentStatus 
+      });
       queryClient.invalidateQueries({ queryKey: ['generated-sites'] });
     },
   });
@@ -105,10 +205,6 @@ export default function GeneratedSites() {
 
   const sites: GeneratedSite[] = data?.sites ?? [];
   const busy = generateMutation.isPending || startMutation.isPending || regenerateMutation.isPending;
-
-  const openWebsite = (url?: string | null) => {
-    if (url) window.open(url, '_blank', 'noopener,noreferrer');
-  };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -126,7 +222,7 @@ export default function GeneratedSites() {
           </div>
           <div className={styles.chip}>
             <Globe className="h-3.5 w-3.5 text-primary" />
-            Runs on localhost only
+            {import.meta.env.PROD ? 'Production deployment' : 'Local preview only'}
           </div>
         </div>
       </header>
@@ -185,20 +281,21 @@ export default function GeneratedSites() {
             <div>
               <p className={styles.eyebrow}>Just generated</p>
               <p className="text-lg font-semibold tracking-[-0.04em] text-foreground">{generated.slug}</p>
-              <p className="text-sm text-muted-foreground">{generated.url}</p>
+              <div className="flex items-center gap-2 mt-1">
+                <DeploymentStatusBadge status={generated.deploymentStatus || 'running_local'} />
+                <p className="text-sm text-muted-foreground">{generated.url}</p>
+              </div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" leadingIcon={<ExternalLink className="h-4 w-4" />} onClick={() => openWebsite(generated.url)}>
-              Open Website
-            </Button>
-            <Button size="sm" variant="secondary" leadingIcon={<Square className="h-4 w-4" />} onClick={() => stopMutation.mutate(generated.slug)}>
-              Stop
-            </Button>
-            <Button size="sm" variant="secondary" leadingIcon={<RefreshCw className="h-4 w-4" />} onClick={() => regenerateMutation.mutate(generated.slug)}>
-              Regenerate
-            </Button>
-          </div>
+          <SiteActions
+            site={{ ...generated, deploymentStatus: generated.deploymentStatus || 'running_local' } as GeneratedSite}
+            startMutation={startMutation}
+            stopMutation={stopMutation}
+            regenerateMutation={regenerateMutation}
+            removeMutation={removeMutation}
+            queryClient={queryClient}
+            busy={busy}
+          />
         </section>
       )}
 
@@ -225,34 +322,23 @@ export default function GeneratedSites() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-foreground">{site.slug}</p>
-                    <p className="text-xs text-muted-foreground">{site.url || `Port ${site.port ?? '—'}`}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <DeploymentStatusBadge status={site.deploymentStatus} />
+                      <p className="text-xs text-muted-foreground">
+                        {websiteService.getDisplayUrl(site) || `Port ${site.port ?? '—'}`}
+                      </p>
+                    </div>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge status={site.status === 'running' ? 'won' : 'new'} />
-                  {site.status === 'running' ? (
-                    <>
-                      <Button size="sm" leadingIcon={<ExternalLink className="h-4 w-4" />} onClick={() => openWebsite(site.url)}>
-                        Open
-                      </Button>
-                      <Button size="sm" variant="secondary" leadingIcon={<Square className="h-4 w-4" />} onClick={() => stopMutation.mutate(site.slug)}>
-                        Stop
-                      </Button>
-                    </>
-                  ) : (
-                    <Button size="sm" leadingIcon={<Play className="h-4 w-4" />} onClick={() => startMutation.mutate(site.slug)}>
-                      Start
-                    </Button>
-                  )}
-                  <Button size="sm" variant="secondary" leadingIcon={<RefreshCw className="h-4 w-4" />} onClick={() => regenerateMutation.mutate(site.slug)}>
-                    Regenerate
-                  </Button>
-                  <Button size="sm" variant="destructive" leadingIcon={<Trash2 className="h-4 w-4" />} onClick={() => {
-                    if (window.confirm(`Delete generated site "${site.slug}"?`)) removeMutation.mutate(site.slug);
-                  }}>
-                    Delete
-                  </Button>
-                </div>
+                <SiteActions
+                  site={site}
+                  startMutation={startMutation}
+                  stopMutation={stopMutation}
+                  regenerateMutation={regenerateMutation}
+                  removeMutation={removeMutation}
+                  queryClient={queryClient}
+                  busy={busy}
+                />
               </div>
             ))}
           </div>
