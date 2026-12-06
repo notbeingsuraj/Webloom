@@ -4,6 +4,8 @@ import BusinessResearchService from '../services/BusinessResearchService.js';
 import BusinessDataExtractor from '../services/BusinessDataExtractor.js';
 import GeneratedSiteManager from '../services/GeneratedSiteManager.js';
 import CanonicalBusinessProfileService from '../services/CanonicalBusinessProfileService.js';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
 
 const router = express.Router();
 
@@ -253,5 +255,41 @@ router.delete('/:slug', async (req, res, next) => {
 
 // TODO: Implement when hosting provider integrated
 // router.post('/:slug/deploy', async (req, res, next) => { ... });
+
+/**
+ * POST /api/website/:slug/deployable-zip
+ * Create a deployable ZIP of the built site (dist/ folder) for delivery.
+ * Returns JSON with zipPath and size, and sets up a download endpoint.
+ */
+router.post('/:slug/deployable-zip', async (req, res, next) => {
+  try {
+    const { slug } = req.params;
+    const result = await GeneratedSiteManager.createDeployableZip(slug);
+    res.json({ success: true, data: result });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * GET /api/website/:slug/deployable-zip
+ * Download the deployable ZIP file.
+ */
+router.get('/:slug/deployable-zip', async (req, res, next) => {
+  try {
+    const { slug } = req.params;
+    const zipInfo = await GeneratedSiteManager.getDeployableZip(slug);
+    if (!zipInfo.exists) {
+      return res.status(404).json({ success: false, error: 'Deployable ZIP not found. Generate it first via POST.' });
+    }
+    res.setHeader('Content-Type', 'application/gzip');
+    res.setHeader('Content-Disposition', `attachment; filename="${slug}-deployable.zip"`);
+    res.setHeader('Content-Length', zipInfo.size);
+    const fileStream = (await import('node:fs')).createReadStream(zipInfo.zipPath);
+    fileStream.pipe(res);
+  } catch (error) {
+    next(error);
+  }
+});
 
 export default router;
