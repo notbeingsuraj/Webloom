@@ -12,9 +12,7 @@ dotenv.config();
  * features, and /health/ai reports exactly which are available.
  */
 const hasAnyAIProviderKey = Boolean(
-  process.env.MERCURY_API_KEY || process.env.NVIDIA_API_KEY || process.env.LOCAL_AI_BASE_URL ||
-  process.env.OPENROUTER_API_KEY || process.env.GEMINI_API_KEY || process.env.DEEPSEEK_API_KEY ||
-  process.env.TOGETHER_API_KEY || process.env.FIREWORKS_API_KEY || process.env.HF_API_KEY,
+  process.env.NVIDIA_API_KEY || process.env.LOCAL_AI_BASE_URL,
 );
 
 export const config = {
@@ -27,7 +25,8 @@ export const config = {
   ai: {
     // ---- Chain definition (single source of truth) ----
     // Provider names are declared ONLY here. No other module names a vendor.
-    primaryProvider: process.env.AI_PRIMARY_PROVIDER || 'mercury',
+    // NVIDIA is the ONLY active provider.
+    primaryProvider: process.env.AI_PRIMARY_PROVIDER || 'nvidia',
     secondaryProvider: process.env.AI_SECONDARY_PROVIDER || 'nvidia',
     fallbackProvider: process.env.AI_FALLBACK_PROVIDER || 'nvidia',
 
@@ -75,7 +74,7 @@ export const config = {
     // ---- Provider definitions ----
     providers: {
       openrouter: {
-        enabled: process.env.OPENROUTER_API_KEY ? true : false,
+        enabled: false,
         apiKey: process.env.OPENROUTER_API_KEY || null,
         baseUrl: process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1',
         model: process.env.OPENROUTER_MODEL || null,
@@ -83,8 +82,6 @@ export const config = {
         appUrl: process.env.OPENROUTER_APP_URL || 'https://webloom.dev',
         appName: process.env.OPENROUTER_APP_NAME || 'Webloom',
         requiresApiKey: true,
-        // Per-operation model overrides (brand/audit/extraction). Absent by
-        // default so the common case stays one model per provider.
         operationModels: {
           extraction: process.env.OPENROUTER_EXTRACTION_MODEL || null,
           brand: process.env.OPENROUTER_BRAND_MODEL || null,
@@ -92,7 +89,7 @@ export const config = {
         },
       },
       gemini: {
-        enabled: process.env.GEMINI_API_KEY ? true : false,
+        enabled: false,
         apiKey: process.env.GEMINI_API_KEY || null,
         baseUrl: process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com',
         model: process.env.GEMINI_MODEL || null,
@@ -117,8 +114,9 @@ export const config = {
           reasoning: process.env.NVIDIA_REASONING_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b',
         },
       },
+      // Disabled providers - preserved for reference but not active
       deepseek: {
-        enabled: process.env.DEEPSEEK_API_KEY ? true : false,
+        enabled: false,
         apiKey: process.env.DEEPSEEK_API_KEY || null,
         baseUrl: process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com',
         model: process.env.DEEPSEEK_MODEL || 'deepseek-chat',
@@ -131,7 +129,7 @@ export const config = {
         },
       },
       together: {
-        enabled: process.env.TOGETHER_API_KEY ? true : false,
+        enabled: false,
         apiKey: process.env.TOGETHER_API_KEY || null,
         baseUrl: process.env.TOGETHER_BASE_URL || 'https://api.together.xyz/v1',
         model: process.env.TOGETHER_MODEL || 'meta-llama/Meta-Llama-3.1-70B-Instruct',
@@ -139,7 +137,7 @@ export const config = {
         reasoningModel: process.env.TOGETHER_REASONING_MODEL || 'meta-llama/Meta-Llama-3.1-70B-Instruct',
       },
       fireworks: {
-        enabled: process.env.FIREWORKS_API_KEY ? true : false,
+        enabled: false,
         apiKey: process.env.FIREWORKS_API_KEY || null,
         baseUrl: process.env.FIREWORKS_BASE_URL || 'https://api.fireworks.ai/inference/v1',
         model: process.env.FIREWORKS_MODEL || 'accounts/fireworks/models/llama-v3p1-70b-instruct',
@@ -147,7 +145,7 @@ export const config = {
         reasoningModel: process.env.FIREWORKS_REASONING_MODEL || 'accounts/fireworks/models/llama-v3p1-70b-instruct',
       },
       huggingface: {
-        enabled: process.env.HF_API_KEY ? true : false,
+        enabled: false,
         apiKey: process.env.HF_API_KEY || null,
         baseUrl: process.env.HF_BASE_URL || 'https://api-inference.huggingface.co',
         model: process.env.HF_MODEL || 'meta-llama/Meta-Llama-3.1-8B-Instruct',
@@ -155,27 +153,23 @@ export const config = {
         endpointUrl: process.env.HF_ENDPOINT_URL || null,
       },
       local: {
-        // Opt-in. A local server is a bonus, never a dependency, so this stays
-        // enabled-by-configured rather than required.
-        enabled: process.env.LOCAL_AI_BASE_URL ? true : false,
+        enabled: false,
         apiKey: process.env.LOCAL_AI_API_KEY || null,
         baseUrl: process.env.LOCAL_AI_BASE_URL || 'http://localhost:11434/v1',
         model: process.env.LOCAL_AI_MODEL || 'llama3.1:8b',
         timeoutMs: parseInt(process.env.LOCAL_AI_TIMEOUT_MS) || 120000,
         label: 'Local AI',
-        // Ollama/LM Studio/llama.cpp usually need no key; set
-        // LOCAL_AI_REQUIRES_API_KEY=true for servers that do.
         requiresApiKey: process.env.LOCAL_AI_REQUIRES_API_KEY === 'true',
       },
       mercury: {
-        enabled: process.env.MERCURY_API_KEY ? true : false,
+        enabled: false,
         apiKey: process.env.MERCURY_API_KEY || null,
         baseUrl: process.env.MERCURY_BASE_URL || 'https://api.inceptionlabs.ai/v1',
         model: process.env.MERCURY_MODEL || 'mercury-3',
         timeoutMs: parseInt(process.env.MERCURY_TIMEOUT_MS) || 30000,
       },
       selfhosted: {
-        enabled: process.env.SELF_HOSTED_BASE_URL ? true : false,
+        enabled: false,
         apiKey: process.env.SELF_HOSTED_API_KEY || null,
         baseUrl: process.env.SELF_HOSTED_BASE_URL || 'http://localhost:8000/v1',
         model: process.env.SELF_HOSTED_MODEL || 'meta-llama/Meta-Llama-3.1-70B-Instruct',
@@ -183,15 +177,6 @@ export const config = {
         label: 'Self-Hosted',
         requiresApiKey: process.env.SELF_HOSTED_REQUIRES_API_KEY === 'true',
       },
-    },
-
-    // Mercury provider configuration
-    mercury: {
-      enabled: process.env.MERCURY_API_KEY ? true : false,
-      apiKey: process.env.MERCURY_API_KEY || null,
-      baseUrl: process.env.MERCURY_BASE_URL || 'https://api.inceptionlabs.ai/v1',
-      model: process.env.MERCURY_MODEL || 'mercury-3',
-      timeoutMs: parseInt(process.env.MERCURY_TIMEOUT_MS) || 30000,
     },
 
     // At boot, spend one max_tokens:1 call per provider to confirm the key is
@@ -339,6 +324,8 @@ export const config = {
     jobRetries: parseInt(process.env.GOOGLE_MAPS_SCRAPER_JOB_RETRIES) || 2,
     emailExtraction: process.env.GOOGLE_MAPS_SCRAPER_EMAIL_EXTRACTION === 'true',
     extraReviews: process.env.GOOGLE_MAPS_SCRAPER_EXTRA_REVIEWS === 'true',
+    binaryPath: process.env.GOOGLE_MAPS_SCRAPER_BIN || null,
+    dataDir: process.env.GOOGLE_MAPS_SCRAPER_DATA_DIR || './data/google-maps-scraper',
   },
   // Geoapify configuration (DEPRECATED - Replaced by Google Maps Scraper)
   // Kept for reference but not used in active pipeline
