@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react_query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { Globe, Mail, MapPin, Phone, Sparkles, Trash2, Clock, Tag, ExternalLink, CheckCircle2, AlertCircle, Info } from 'lucide-react';
 import StatusBadge from '../components/ui/StatusBadge';
@@ -714,44 +714,52 @@ export default function LeadDetail() {
                 )}
               </div>
             </div>
-
-          {lead?.analysis?.metrics?.facts && lead?.analysis?.metrics?.facts.length > 0 && (
-            <div className="wl-card p-6">
-              <div className="flex items-center gap-2">
-                <h2 className="font-display text-xl font-bold tracking-[-0.04em] text-foreground">Key findings</h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-verified/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-verified">
-                  <CheckCircle2 className="h-3 w-3" /> evidence-backed
-                </span>
-              </div>
-              <div className="mt-4 space-y-2">
-                {lead.analysis.metrics.facts.slice(0, 8).map((fact: any, i: number) => (
-                  <div key={i} className="flex items-start gap-2.5 rounded-xl border border-border bg-gradient-to-br from-secondary/70 to-card px-4 py-3 text-sm text-foreground">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-verified mt-0.5" />
-                    <span className="leading-6">{typeof fact === 'string' ? fact : fact.claim}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
           )}
+        </div>
+      )}
 
-          {lead?.analysis?.metrics?.unknowns && lead.analysis.metrics.unknowns.length > 0 && (
-            <div className="wl-card p-6">
-              <div className="flex items-center gap-2">
-                <h2 className="font-display text-xl font-bold tracking-[-0.04em] text-foreground">Information gaps</h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-warning-foreground">
-                  <AlertCircle className="h-3 w-3" /> unknowns
-                </span>
+      {lead?.analysis?.metrics && (
+        <div className="wl-card p-6">
+          <h2 className="font-display text-xl font-bold tracking-[-0.04em] text-foreground mb-4">Key findings & information gaps</h2>
+          <div className="grid gap-4 md:grid-cols-2">
+            {lead?.analysis?.metrics?.facts && lead?.analysis?.metrics?.facts.length > 0 && (
+              <div className="wl-card p-6">
+                <div className="flex items-center gap-2">
+                  <h2 className="font-display text-xl font-bold tracking-[-0.04em] text-foreground">Key findings</h2>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-verified/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-verified">
+                    <CheckCircle2 className="h-3 w-3" /> evidence-backed
+                  </span>
+                </div>
+                <div className="mt-4 space-y-2">
+                  {lead.analysis.metrics.facts.slice(0, 8).map((fact: any, i: number) => (
+                    <div key={i} className="flex items-start gap-2.5 rounded-xl border border-border bg-gradient-to-br from-secondary/70 to-card px-4 py-3 text-sm text-foreground">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-verified mt-0.5" />
+                      <span className="leading-6">{typeof fact === 'string' ? fact : fact.claim}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-              <div className="mt-4 space-y-2">
-                {lead.analysis.metrics.unknowns.slice(0, 5).map((unknown: string, i: number) => (
-                  <div key={i} className="flex items-start gap-2.5 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-sm text-warning-foreground">
-                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-warning" />
-                    <span className="leading-6">{unknown}</span>
-                  </div>
-                ))}
+            )}
+
+            {lead?.analysis?.metrics?.unknowns && lead.analysis.metrics.unknowns.length > 0 && (
+              <div className="wl-card p-6">
+                <div className="flex items-center gap-2">
+                  <h2 className="font-display text-xl font-bold tracking-[-0.04em] text-foreground">Information gaps</h2>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-warning-foreground">
+                    <AlertCircle className="h-3 w-3" /> unknowns
+                  </span>
+                </div>
+                <div className="mt-4 space-y-2">
+                  {lead.analysis.metrics.unknowns.slice(0, 5).map((unknown: string, i: number) => (
+                    <div key={i} className="flex items-start gap-2.5 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-sm text-warning-foreground">
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-warning" />
+                      <span className="leading-6">{unknown}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
 

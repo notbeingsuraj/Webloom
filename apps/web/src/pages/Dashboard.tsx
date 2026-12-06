@@ -20,18 +20,18 @@ export default function Dashboard() {
     noindex: true, // dashboard is authenticated product surface
   });
 
-  const { data: stats, isLoading: statsLoading, isError: statsError, error: statsError, refetch: refetchStats } = useQuery({
+  const { data: stats, isLoading: statsLoading, isError: statsIsError, error: statsError, refetch: refetchStats } = useQuery({
     queryKey: ['dashboard-stats'],
     queryFn: () => leadService.getDashboardStats(),
   });
 
-  const { data: leadsResponse, isLoading: leadsLoading, isError: leadsError, error: leadsError, refetch: refetchLeads } = useQuery({
+  const { data: leadsResponse, isLoading: leadsLoading, isError: leadsIsError, error: leadsError, refetch: refetchLeads } = useQuery({
     queryKey: ['leads', { page: 1, limit: 20 }],
     queryFn: () => leadService.getLeads({ page: 1, limit: 20 }),
   });
 
   const isLoading = statsLoading || leadsLoading;
-  const isError = statsError || leadsError;
+  const isError = statsIsError || leadsIsError;
   const error = statsError || leadsError;
   const refetch = () => { refetchStats(); refetchLeads(); };
 
