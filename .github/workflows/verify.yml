@@ -3,6 +3,7 @@ name: Verify local-first Webloom
 on:
   push:
     branches:
+      - main
       - feat/local-first-intelligence
 
 permissions:
