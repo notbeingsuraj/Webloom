@@ -15,8 +15,8 @@ import { ErrorDisplay } from '../components/ErrorDisplay';
 
 export default function Dashboard() {
   usePageMetadata({
-    title: 'Webloom | AI-Powered Web Intelligence',
-    description: 'Resolve verified business identities and generate conversion-ready websites with Webloom.',
+    title: 'Webloom | CRM Dashboard',
+    description: 'Manage researched businesses, review opportunity signals, and organize your local prospect pipeline with Webloom.',
     noindex: true, // dashboard is authenticated product surface
   });
 
@@ -139,7 +139,7 @@ export default function Dashboard() {
                 Turn local businesses into <span className="text-gradient-brand">intelligence</span>.
               </h1>
               <p className="mt-3 max-w-xl text-base text-muted-foreground">
-                Structure business data from a single Google Maps URL — verified identity, digital audit, opportunity score, and website generation.
+                Structure business data from a Google Maps URL — verified identity, digital presence audit, market context, and evidence-backed opportunity score.
               </p>
             </div>
 
@@ -197,7 +197,7 @@ export default function Dashboard() {
           tone="ai"
           icon={<Sparkles className="h-7 w-7" />}
           title="Your intelligence pipeline is ready"
-          description="Analyse your first business to build a verified profile, see its opportunity score, and generate a conversion-ready website."
+          description="Analyse your first business to build a verified profile, review its digital presence, and surface evidence-backed opportunities."
           example="https://maps.google.com/place/Tartine+Bakery"
           action={
             <Link to="/leads/new" onClick={() => analytics.primaryCta('empty_analyse')}>
