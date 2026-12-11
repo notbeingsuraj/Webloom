@@ -452,7 +452,7 @@ router.get('/:id', (req, res, next) => {
  * PUT /api/leads/:id
  * Update lead (status, notes, etc.)
  */
-router.put('/:id', (req, res, next) => {
+router.put('/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
     const lead = leadCache.get(id);
@@ -488,7 +488,7 @@ router.put('/:id', (req, res, next) => {
  * DELETE /api/leads/:id
  * Delete a lead
  */
-router.delete('/:id', (req, res, next) => {
+router.delete('/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
     

@@ -61,7 +61,7 @@ export { CostTracker } from './CostTracker.js';
 export { AIExecutionLogger } from './AIExecutionLogger.js';
 export { FallbackController } from './FallbackController.js';
 export { CacheManager } from './CacheManager.js';
-export { AIOrchestrator } from './AIOrchestrator.js';
+
 
 // Re-export for convenience
 export {
