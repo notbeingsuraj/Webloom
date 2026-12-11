@@ -42,6 +42,24 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: Syntax-check API source
+        run: find apps/api/src -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Smoke-test local API runtime
+        run: |
+          PORT=5010 node apps/api/src/server.js > /tmp/webloom-api.log 2>&1 &
+          API_PID=$!
+          trap 'kill "$API_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5010/health > /tmp/webloom-health.json; then
+              break
+            fi
+            sleep 1
+          done
+          cat /tmp/webloom-health.json
+          curl -fsS http://127.0.0.1:5010/api/intelligence/overview
+          curl -fsS http://127.0.0.1:5010/api/intelligence/trends
+          curl -fsS http://127.0.0.1:5010/api/storage/status
+          curl -fsS http://127.0.0.1:5010/api/reports
       - run: npm run test --workspace apps/api
 
   frontend-build:
