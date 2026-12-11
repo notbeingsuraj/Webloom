@@ -1,5 +1,5 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Compass, LayoutDashboard, Plus, Sparkles, FileText, Settings as SettingsIcon, BarChart3, HardDrive } from 'lucide-react';
+import { Compass, LayoutDashboard, Plus, Sparkles, FileText, Settings as SettingsIcon, BarChart3, HardDrive, TrendingUp } from 'lucide-react';
 import Navbar from './Navbar';
 import { cn } from '../lib/utils';
 
@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { label: 'Analyse', to: '/leads/new', icon: Sparkles, match: (p: string) => p === '/leads/new' },
   { label: 'Market Intelligence', to: '/intelligence', icon: BarChart3, match: (p: string) => p === '/intelligence' },
   { label: 'Reports', to: '/reports', icon: FileText, match: (p: string) => p === '/reports' },
+  { label: 'Predictive Analytics', to: '/predictions', icon: TrendingUp, match: (p: string) => p === '/predictions' },
   { label: 'Local Storage', to: '/storage', icon: HardDrive, match: (p: string) => p === '/storage' },
   { label: 'Settings', to: '/settings', icon: SettingsIcon, match: (p: string) => p === '/settings' },
 ];

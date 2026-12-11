@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Compass, Globe2, LayoutDashboard, Mail, Plus, Sparkles, Zap, FileText, Settings as SettingsIcon, X, Compass as CompassIcon } from 'lucide-react';
+import { LayoutDashboard, Sparkles, FileText, Settings as SettingsIcon, X, Compass as CompassIcon, BarChart3, TrendingUp, HardDrive } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useUIStore } from '../../stores/uiStore';
 import { analytics } from '../../services/analytics';
@@ -8,7 +8,10 @@ const NAV_ITEMS = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard, match: (p: string) => p === '/' },
   { label: 'Leads', to: '/leads', icon: CompassIcon, match: (p: string) => p === '/leads' },
   { label: 'Analyse', to: '/leads/new', icon: Sparkles, match: (p: string) => p === '/leads/new' },
+  { label: 'Market Intelligence', to: '/intelligence', icon: BarChart3, match: (p: string) => p === '/intelligence' },
+  { label: 'Predictive Analytics', to: '/predictions', icon: TrendingUp, match: (p: string) => p === '/predictions' },
   { label: 'Reports', to: '/reports', icon: FileText, match: (p: string) => p === '/reports' },
+  { label: 'Local Storage', to: '/storage', icon: HardDrive, match: (p: string) => p === '/storage' },
   { label: 'Settings', to: '/settings', icon: SettingsIcon, match: (p: string) => p === '/settings' },
 ];
 

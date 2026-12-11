@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Compass, Globe2, LayoutDashboard, Mail, Plus, Sparkles, Zap, Settings, Search, BarChart2, Shield, Network, FileText, Users, Menu, ArrowRight } from 'lucide-react';
+import { Compass, Globe2, LayoutDashboard, Mail, Plus, Sparkles, Zap, Settings, Search, BarChart2, Shield, Network, FileText, Users, Menu, ArrowRight, TrendingUp, HardDrive } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
 import ThemeToggle from '../ThemeToggle';
@@ -60,6 +60,7 @@ const NAV_SECTIONS = [
       { label: 'Market Analytics', to: '/analytics/market', match: (p: string) => p === '/analytics/market' },
       { label: 'Sales Analytics', to: '/analytics/sales', match: (p: string) => p === '/analytics/sales' },
       { label: 'AI Analytics', to: '/analytics/ai', match: (p: string) => p === '/analytics/ai' },
+      { label: 'Predictive Analytics', to: '/predictions', match: (p: string) => p === '/predictions' },
     ],
   },
   {
@@ -69,6 +70,7 @@ const NAV_SECTIONS = [
     match: (pathname: string) => pathname.startsWith('/infrastructure'),
     children: [
       { label: 'AI Console', to: '/infrastructure/ai-console', match: (p: string) => p === '/infrastructure/ai-console' },
+      { label: 'Local Storage', to: '/storage', match: (p: string) => p === '/storage' },
       { label: 'Provider Health', to: '/infrastructure/providers', match: (p: string) => p === '/infrastructure/providers' },
       { label: 'Job Monitor', to: '/infrastructure/jobs', match: (p: string) => p === '/infrastructure/jobs' },
       { label: 'Data Sources', to: '/infrastructure/sources', match: (p: string) => p === '/infrastructure/sources' },
