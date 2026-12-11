@@ -190,56 +190,45 @@ router.get('/ai/budget', async (req, res) => {
  * Full dependency status including the AI chain.
  */
 router.get('/detailed', async (req, res) => {
-  const status = dbStatus();
-  const health = await aiService.getAIHealthDetailed();
-
-  const checks = {
-    server: { status: 'ok', timestamp: new Date().toISOString() },
-    database: { status },
-    aiProviders: {
-      status: health.status === 'healthy' ? 'ok' : health.status,
-      chain: health.chain,
-      providers: Object.values(health.providers).map((p) => ({
-        provider: p.provider,
-        configured: p.configured,
-        reachable: p.reachable,
-        authenticated: p.authenticated,
-        usable: p.usable,
-        detail: p.detail,
-        latencyP50Ms: p.latencyP50Ms,
-        latencyP95Ms: p.latencyP95Ms,
-        latencyP99Ms: p.latencyP99Ms,
-        failureRate: p.failureRate,
-        cooldownRemainingSeconds: p.cooldownRemainingSeconds,
-        circuitState: p.circuitState,
-        lastSuccess: p.lastSuccess,
-        lastFailure: p.lastFailure,
-        lastError: p.lastError,
-        totalRequests: p.totalRequests,
-        successfulRequests: p.successfulRequests,
-        ...(p.affordableMaxTokens != null
-          ? { affordableMaxTokens: p.affordableMaxTokens }
-          : {}),
-      })),
-    },
-    geoapify: { status: config.geoapify.apiKey ? 'configured' : 'optional' },
-    rateLimit: {
-      windowMs: config.rateLimit.windowMs,
-      maxRequests: config.rateLimit.maxRequests,
-    },
-  };
-
-  const okStates = new Set(['ok', 'configured', 'optional']);
-  const allOk = Object.values(checks).every((c) =>
-    typeof c.status === 'string' ? okStates.has(c.status) : true);
-
-  res.status(allOk ? 200 : 503).json({
-    success: true,
-    data: {
-      overall: allOk ? 'healthy' : 'degraded',
-      checks,
-    },
-  });
+  try {
+    const storage = await localStore.stats();
+    const health = await aiService.getAIHealthDetailed();
+    const checks = {
+      server: { status: 'ok', timestamp: new Date().toISOString() },
+      localStorage: { status: 'ok', files: storage.files, bytes: storage.bytes },
+      aiProviders: {
+        status: health.status === 'healthy' ? 'ok' : health.status,
+        chain: health.chain,
+        providers: Object.values(health.providers).map((provider) => ({
+          provider: provider.provider,
+          configured: provider.configured,
+          reachable: provider.reachable,
+          authenticated: provider.authenticated,
+          usable: provider.usable,
+          detail: provider.detail,
+          latencyP50Ms: provider.latencyP50Ms,
+          latencyP95Ms: provider.latencyP95Ms,
+          latencyP99Ms: provider.latencyP99Ms,
+          failureRate: provider.failureRate,
+          cooldownRemainingSeconds: provider.cooldownRemainingSeconds,
+          circuitState: provider.circuitState,
+          lastSuccess: provider.lastSuccess,
+          lastFailure: provider.lastFailure,
+          lastError: provider.lastError,
+          totalRequests: provider.totalRequests,
+          successfulRequests: provider.successfulRequests,
+          ...(provider.affordableMaxTokens != null ? { affordableMaxTokens: provider.affordableMaxTokens } : {})
+        }))
+      },
+      geoapify: { status: config.geoapify.apiKey ? 'configured' : 'optional' },
+      rateLimit: { windowMs: config.rateLimit.windowMs, maxRequests: config.rateLimit.maxRequests }
+    };
+    const okStates = new Set(['ok', 'configured', 'optional']);
+    const allOk = Object.values(checks).every((check) => typeof check.status === 'string' ? okStates.has(check.status) : true);
+    res.status(allOk ? 200 : 503).json({ success: true, data: { overall: allOk ? 'healthy' : 'degraded', checks } });
+  } catch (error) {
+    res.status(503).json({ success: false, error: 'health_check_failed', message: error.message });
+  }
 });
 
 export default router;
