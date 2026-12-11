@@ -100,9 +100,13 @@ api.interceptors.response.use(
     if (import.meta.env.VITE_API_DEBUG === 'true') {
       console.log('[API Response]', response.status, response.config.url, response.data);
     }
-    // Unwrap standardized success envelope: { success: true, data, meta? }
+    // Preserve pagination metadata when an endpoint returns a paginated envelope.
+    // Other endpoints still receive their data payload directly.
     if (response.data && typeof response.data === 'object' && response.data.success === true) {
-      return response.data.data; // Return just the data payload
+      if (response.data.meta?.pagination) {
+        return { data: response.data.data, ...response.data.meta };
+      }
+      return response.data.data;
     }
     return response.data;
   },
