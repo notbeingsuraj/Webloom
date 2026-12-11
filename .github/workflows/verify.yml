@@ -49,12 +49,18 @@ jobs:
           PORT=5010 node apps/api/src/server.js > /tmp/webloom-api.log 2>&1 &
           API_PID=$!
           trap 'kill "$API_PID" 2>/dev/null || true' EXIT
+          HEALTHY=false
           for attempt in $(seq 1 30); do
             if curl -fsS http://127.0.0.1:5010/health > /tmp/webloom-health.json; then
+              HEALTHY=true
               break
             fi
             sleep 1
           done
+          if [ "$HEALTHY" != "true" ]; then
+            cat /tmp/webloom-api.log
+            exit 1
+          fi
           cat /tmp/webloom-health.json
           curl -fsS http://127.0.0.1:5010/api/intelligence/overview
           curl -fsS http://127.0.0.1:5010/api/intelligence/trends
