@@ -2,16 +2,18 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
-  plugins: [
-    react({
-      // Disable Fast Refresh to avoid "Multiple exports with the same name 'default'" errors
-      fastRefresh: false,
-    }),
-  ],
+  // Keep React Fast Refresh and Vite HMR enabled in development.
+  plugins: [react()],
   server: {
+    host: '127.0.0.1',
     port: 5173,
-    // Disable HMR entirely to prevent React Fast Refresh issues
-    hmr: false,
+    // Fail loudly instead of silently starting on 5174 while an old app
+    // continues serving stale code on 5173.
+    strictPort: true,
+    // Development assets must not be reused from the browser cache.
+    headers: {
+      'Cache-Control': 'no-store',
+    },
     proxy: {
       '/api': {
         target: 'http://localhost:5001',
