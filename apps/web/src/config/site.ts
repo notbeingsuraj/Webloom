@@ -22,13 +22,13 @@ const isProduction =
 
 export const siteConfig = {
   name: 'Webloom',
-  tagline: 'AI-Powered Web Intelligence',
+  tagline: 'Local Business & Market Intelligence',
   url: PRODUCTION_URL,
   isProduction,
   description:
-    'Webloom is an AI-powered web intelligence and business extraction platform. Resolve verified business identities, extract structured data, and generate conversion-ready websites.',
+    'Webloom is a local-first business intelligence platform for researching businesses, comparing markets, tracking trends, and finding evidence-backed opportunities.',
   ogImage: `${PRODUCTION_URL}/og-image.png`,
-  defaultTitle: 'Webloom | Local Business Intelligence',
+  defaultTitle: 'Webloom | Market Intelligence',
   analytics: {
     // Plausible-style analytics via environment configuration. No secrets are
     // embedded; if VITE_PUBLIC_ANALYTICS_DOMAIN is unset analytics is silently
@@ -69,12 +69,12 @@ export const siteConfig = {
 };
 
 export const routes = {
-  HOME: { path: '/', title: 'Webloom | AI-Powered Web Intelligence', description: 'Research local businesses, compare markets, and surface evidence-backed opportunities with Webloom.' },
+  HOME: { path: '/', title: 'Webloom | Market Intelligence', description: 'Research local businesses, compare markets, and surface evidence-backed opportunities with Webloom.' },
   LEADS_NEW: { path: '/leads/new', title: 'Webloom | Business Intelligence Analysis', description: 'Paste a Google Maps URL to extract verified business intelligence, digital audit, and opportunity score.' },
   LEADS_DETAIL_PREFIX: { path: '/leads/:id', title: 'Webloom | Lead Workspace', description: 'Review a business analysis workspace.' },
-  WEBSITES: { path: '/websites', title: 'Webloom | Generated Websites', description: 'Manage generated websites from business analyses.' },
-  PRICING: { path: '/pricing', title: 'Webloom | Pricing', description: 'Simple, transparent pricing for Webloom web intelligence and website generation.' },
-  CONTACT: { path: '/contact', title: 'Webloom | Contact', description: 'Contact the Webloom team about web intelligence, business extraction, and website generation.' },
+  WEBSITES: { path: '/websites', title: 'Webloom | Digital Presence Research', description: 'Review digital presence findings from saved business analyses.' },
+  PRICING: { path: '/pricing', title: 'Webloom | Pricing', description: 'Plans for local business research and market intelligence.' },
+  CONTACT: { path: '/contact', title: 'Webloom | Contact', description: 'Contact the Webloom team about local business and market intelligence.' },
   THANK_YOU: { path: '/contact/thanks', title: 'Webloom | Message Sent', description: 'Your message has been sent and will be reviewed shortly.' },
   PRIVACY: { path: '/privacy', title: 'Webloom | Privacy Policy', description: 'How Webloom collects, uses, and protects data across its AI intelligence platform.' },
   TERMS: { path: '/terms', title: 'Webloom | Terms and Conditions', description: 'The terms that govern use of the Webloom platform.' },
