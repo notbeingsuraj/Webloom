@@ -1,5 +1,17 @@
 # ⟢ WEBLOOM
 
+## Local-first setup
+
+Webloom stores research results, business profiles, historical snapshots, predictions, and reports as files on the machine running the API. It does not require SQLite, MongoDB, PostgreSQL, Redis, or a database server.
+
+1. Install the repository dependencies with `npm install`.
+2. Copy `apps/api/.env.example` to `apps/api/.env` and add your NVIDIA API key.
+3. Set `WEBLOOM_DATA_DIR=./data` if you want to choose the local workspace directory.
+4. Start the API and frontend using the scripts below.
+
+The `data/` directory is intentionally excluded from Git. Back it up separately; it contains your personal research history. Google Maps scraping uses the configured local scraper worker endpoint and does not require Webloom to run Docker or a database.
+
+
 <p align="center">
   <a href="https://github.com/TheFablesLab">
     <img src="https://capsule-render.vercel.app/api?type=waving&height=240&color=0:05070D,35:111A2E,70:092C35,100:39FF88&text=WEBLOOM&fontColor=FFFFFF&fontSize=76&fontAlignY=40&desc=BUSINESS%20INTELLIGENCE%20%2F%2F%20WEB%20ENGINEERING&descAlignY=61&descSize=14&animation=fadeIn" width="100%" alt="Webloom cyberpunk header" />

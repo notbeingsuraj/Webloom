@@ -6,95 +6,59 @@ import BusinessResearchService from '../services/BusinessResearchService.js';
 import BrandStrategyService from '../services/BrandStrategyService.js';
 import DigitalAuditService from '../services/DigitalAuditService.js';
 import CanonicalBusinessProfileService from '../services/CanonicalBusinessProfileService.js';
-import LeadWebsiteSpecService from '../services/LeadWebsiteSpecService.js';
-import { initializeDatabase, getRawDb } from '../db/client.js';
+import { localStore } from '../storage/LocalFileStore.js';
 
 const router = express.Router();
-
-// Lead cache backed by the SQLite `lead` table (purely as a write-through
-// persistence layer for what remains an in-memory cache in this module).
 export const leadCache = new Map();
 
-let storeReady = false;
-let storeDbError = null;
-
-/**
- * Hydrate the in-memory cache from the SQLite `lead` table once. Runs lazily
- * on first use so it is independent of boot ordering. Any DB failure degrades
- * to in-memory-only behavior (routes never fail on persistence concerns).
- */
 async function ensureLeadStore() {
-  if (storeReady) return;
-  storeReady = true;
-  try {
-    await initializeDatabase();
-    const db = getRawDb();
-    const rows = db.prepare('SELECT id, payload FROM lead').all();
-    for (const row of rows) {
-      try {
-        leadCache.set(row.id, JSON.parse(row.payload));
-      } catch (e) {
-        console.warn('[leads] Skipping unreadable lead row:', row.id);
-      }
+  await localStore.initialize();
+  const savedLeads = await localStore.listJSON('leads');
+  for (const lead of savedLeads) {
+    if (lead && typeof lead._id === 'string') leadCache.set(lead._id, lead);
+  }
+  console.log(`[leads] Loaded ${leadCache.size} lead(s) from local files`);
+}
+
+export async function persistLead(lead) {
+  if (!lead?._id) throw new Error('Cannot persist a lead without an ID');
+  await localStore.writeJSON(`leads/${lead._id}.json`, lead);
+  const business = lead.analysis?.businessData;
+  if (business) {
+    const observedAt = lead.analysis?.refreshedAt || lead.analysis?.extractedAt || lead.source?.extractedAt || lead.createdAt || new Date().toISOString();
+    const snapshotName = String(observedAt).replace(/[:.]/g, '-');
+    await localStore.writeJSON(`businesses/${lead._id}/history/${snapshotName}.json`, {
+      businessId: lead._id, businessName: lead.businessName || null,
+      category: lead.businessCategory || null, location: lead.location || null,
+      rating: lead.businessData?.rating ?? null, reviewCount: lead.businessData?.reviewCount ?? null,
+      capturedAt: observedAt, source: lead.source || null, evidence: business.facts || [],
+      analysis: lead.analysis || null
+    });
+    await localStore.writeJSON(`businesses/${lead._id}/profile.json`, {
+      id: lead._id, name: lead.businessName || null, category: lead.businessCategory || null,
+      location: lead.location || null, contact: lead.contact || null, businessData: lead.businessData || null,
+      updatedAt: lead.updatedAt || observedAt
+    });
+    const businesses = {};
+    const locations = {};
+    for (const saved of leadCache.values()) {
+      const category = saved.businessCategory || saved.analysis?.businessData?.identity?.category || 'Uncategorized';
+      const location = saved.location?.city || saved.location?.address || 'Unknown location';
+      businesses[category] = (businesses[category] || 0) + 1;
+      locations[location] = (locations[location] || 0) + 1;
     }
-    console.log(`[leads] Hydrated ${leadCache.size} lead(s) from SQLite`);
-  } catch (e) {
-    storeDbError = e;
-    console.error('[leads] SQLite unavailable — running in-memory only:', e?.message || String(e));
+    await localStore.writeJSON(`markets/snapshots/${snapshotName}.json`, {
+      capturedAt: observedAt, totalBusinesses: leadCache.size, businesses, locations,
+      source: 'local_webloom_research_records'
+    });
   }
 }
 
-/**
- * Write-through: upsert the lead row so it survives an API restart.
- */
-function persistLead(lead) {
-  if (storeDbError) return;
-  try {
-    const db = getRawDb();
-    db.prepare(`
-      INSERT INTO lead (id, payload, created_at, updated_at)
-      VALUES (?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        payload = excluded.payload,
-        updated_at = excluded.updated_at
-    `).run(
-      lead._id,
-      JSON.stringify(lead),
-      lead.createdAt || new Date().toISOString(),
-      lead.updatedAt || new Date().toISOString()
-    );
-  } catch (e) {
-    console.warn('[leads] Persist failed (in-memory fallback):', e?.message || String(e));
-  }
+async function removeLead(id) {
+  await localStore.delete(`leads/${id}.json`);
+  await localStore.delete(`businesses/${id}`);
 }
 
-/**
- * Write-through: drop the lead row.
- */
-function removeLead(id) {
-  if (storeDbError) return;
-  try {
-    getRawDb().prepare('DELETE FROM lead WHERE id = ?').run(id);
-  } catch (e) {
-    console.warn('[leads] Delete failed (in-memory fallback):', e?.message || String(e));
-  }
-}
-
-/**
- * GET /:id fallback → read straight from SQLite when the Map misses (covers
- * cross-process consistency / cache eviction).
- */
-function fetchLeadFromStore(id) {
-  if (storeDbError) return null;
-  try {
-    const row = getRawDb().prepare('SELECT payload FROM lead WHERE id = ?').get(id);
-    return row ? JSON.parse(row.payload) : null;
-  } catch {
-    return null;
-  }
-}
-
-// Hydrate the cache at load time; DB errors degrade to in-memory-only.
 await ensureLeadStore();
 
 /**
@@ -333,7 +297,7 @@ router.post('/', async (req, res, next) => {
     };
 
     leadCache.set(leadId, lead);
-    persistLead(lead);
+    await persistLead(lead);
 
     const elapsedMs = Date.now() - requestStartTime;
     console.log('[leads] analysis complete', {
@@ -385,7 +349,8 @@ router.get('/stats/dashboard', (req, res, next) => {
     const leads = Array.from(leadCache.values());
     const totalLeads = leads.length;
     const highPriority = leads.filter(l => l.opportunityScore?.priority === 'high').length;
-    const websitesGenerated = leads.filter(l => l.generatedWebsite).length;
+    const auditsCompleted = leads.filter(l => Boolean(l.analysis?.audit)).length;
+
     const contacted = leads.filter(l => l.status === 'contacted' || l.status === 'won').length;
 
     res.json({
@@ -393,7 +358,7 @@ router.get('/stats/dashboard', (req, res, next) => {
       data: {
         totalLeads,
         highPriority,
-        websitesGenerated,
+
         contacted,
       },
     });
@@ -466,7 +431,7 @@ router.get('/', (req, res, next) => {
 router.get('/:id', (req, res, next) => {
   try {
     const { id } = req.params;
-    const lead = leadCache.get(id) || fetchLeadFromStore(id);
+    const lead = leadCache.get(id);
     
     if (!lead) {
       return res.status(404).json({ 
@@ -508,7 +473,7 @@ router.put('/:id', (req, res, next) => {
 
     const updatedLead = { ...lead, ...updates, updatedAt: new Date().toISOString() };
     leadCache.set(id, updatedLead);
-    persistLead(updatedLead);
+    await persistLead(updatedLead);
 
     res.json({
       success: true,
@@ -534,7 +499,7 @@ router.delete('/:id', (req, res, next) => {
     }
 
     leadCache.delete(id);
-    removeLead(id);
+    await removeLead(id);
 
     res.json({
       success: true,
@@ -633,76 +598,12 @@ router.post('/:id/brand-dna', async (req, res, next) => {
     };
     lead.updatedAt = new Date().toISOString();
     leadCache.set(id, lead);
+    await persistLead(lead);
 
     res.json({
       success: true,
       data: lead,
     });
-  } catch (error) {
-    next(error);
-  }
-});
-
-/**
- * POST /api/leads/:id/website-spec
- * Generate (or regenerate) the website specification for a lead.
- *
- * The specification is produced from the lead's canonical business data +
- * brand DNA + digital audit (AI landing-page spec when available, otherwise
- * the same deterministic config the generated site uses). It is persisted on
- * the lead as `generatedWebsite` and returned so the frontend renders the
- * actual generated output — never a fabricated or placeholder spec.
- *
- * Failure handling:
- *   - No business data / no identity → HTTP 400 with a truthful error.
- *   - Generation failed → the persisted `generatedWebsite.status` is 'failed'
- *     with a safe `error` message (HTTP 200 with truthful state, so the UI
- *     can show a retry action instead of treating it as a network failure).
- *   - Missing source website → `noSourceWebsite: true` (NOT an error — the
- *     business simply has no discovered website; the spec is still generated
- *     deterministically from the profile).
- */
-router.post('/:id/website-spec', async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const lead = leadCache.get(id);
-
-    if (!lead) {
-      return res.status(404).json({ error: 'Lead not found' });
-    }
-
-    const businessData = lead.analysis?.businessData;
-    const brandDNA = lead.analysis?.brandDNA ?? null;
-    const audit = lead.analysis?.audit ?? null;
-
-    if (!businessData) {
-      return res.status(400).json({
-        success: false,
-        error: 'business_data_missing',
-        message: 'This lead has no business data, so a website specification cannot be generated.',
-        category: 'USER_INPUT_ERROR',
-      });
-    }
-
-    const canonical = CanonicalBusinessProfileService.fromEntityData({ record: businessData });
-    if (!canonical.identity.name) {
-      return res.status(400).json({
-        success: false,
-        error: 'business_identity_missing',
-        message: 'Business identity is unavailable, so a website specification cannot be generated.',
-        category: 'USER_INPUT_ERROR',
-      });
-    }
-
-    const result = await LeadWebsiteSpecService.generate(businessData, brandDNA, audit);
-
-    // Persist onto the lead (the existing persistence design: in-memory cache).
-    lead.generatedWebsite = result;
-    lead.updatedAt = new Date().toISOString();
-    leadCache.set(id, lead);
-    persistLead(lead);
-
-    res.json({ success: true, data: result });
   } catch (error) {
     next(error);
   }

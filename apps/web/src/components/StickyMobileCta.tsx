@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { ArrowRight, X } from 'lucide-react';
 
-const SHOW_PATHS = ['/', '/pricing', '/websites', '/contact', '/privacy', '/terms'];
+const SHOW_PATHS = ['/', '/pricing', '/contact', '/privacy', '/terms'];
 
 export default function StickyMobileCta() {
   const location = useLocation();

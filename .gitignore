@@ -4,10 +4,22 @@ node_modules/
 
 # Environment variables
 .env
-.env.local
-.env.*.local
-apps/api/.env
-apps/web/.env
+.env.*
+!.env.example
+!apps/api/.env.example
+!apps/web/.env.example
+
+# Local research data and backups (never commit personal workspace data)
+data/
+**/data/
+backups/
+**/backups/
+reports/generated/
+*.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
 
 # Build outputs
 dist/
@@ -20,11 +32,9 @@ logs/
 *.log
 npm-debug.log*
 
-# OS files
+# OS / IDE
 .DS_Store
 Thumbs.db
-
-# IDE
 .vscode/
 .idea/
 *.swp
@@ -33,12 +43,7 @@ Thumbs.db
 # Testing
 coverage/
 
-# SQLite databases (runtime/test artifacts — never commit)
-*.db
-*.db-shm
-*.db-wal
-
-# Generated websites (local-only artifacts — never commit)
+# Generated website artifacts from legacy versions
 generated-sites/
 
 # Misc

@@ -19,16 +19,14 @@ export const config = {
   port: process.env.PORT || 5001,
   nodeEnv: process.env.NODE_ENV || 'development',
   debugBusinessAnalysis: process.env.DEBUG_BUSINESS_ANALYSIS === 'true',
-  database: {
-    sqlitePath: process.env.SQLITE_DATABASE_PATH || './webloom.db',
-  },
+  storage: { dataDir: process.env.WEBLOOM_DATA_DIR || './data' },
   ai: {
     // ---- Chain definition (single source of truth) ----
     // Provider names are declared ONLY here. No other module names a vendor.
     // NVIDIA is the ONLY active provider.
-    primaryProvider: process.env.AI_PRIMARY_PROVIDER || 'nvidia',
-    secondaryProvider: process.env.AI_SECONDARY_PROVIDER || 'nvidia',
-    fallbackProvider: process.env.AI_FALLBACK_PROVIDER || 'nvidia',
+    primaryProvider: 'nvidia',
+    secondaryProvider: 'nvidia',
+    fallbackProvider: 'nvidia',
 
     // Hard ceiling on any single AI request. Brand DNA and digital audit are
     // long-running, so this is separate from the (much shorter) extraction
@@ -336,16 +334,6 @@ export const config = {
     placeDetailsUrl: process.env.GEOAPIFY_PLACE_DETAILS_URL || 'https://api.geoapify.com/v2/place-details',
     timeout: parseInt(process.env.GEOAPIFY_TIMEOUT_MS) || 10000,
     maxResults: parseInt(process.env.GEOAPIFY_MAX_RESULTS) || 5,
-  },
-  websiteGeneration: {
-    // Local-only generated site management.
-    templatesDir: process.env.WEBSITE_TEMPLATES_DIR || null, // resolved later from repo root
-    generatedDir: process.env.GENERATED_SITES_DIR || null, // resolved later from repo root
-    host: process.env.WEBSITE_HOST || '127.0.0.1',
-    basePort: parseInt(process.env.WEBSITE_BASE_PORT) || 4321,
-    maxPort: parseInt(process.env.WEBSITE_MAX_PORT) || 4330,
-    // Whether to actually run `npm install` (offline-friendly toggle).
-    runInstall: process.env.WEBSITE_RUN_INSTALL !== 'false',
   },
 };
 

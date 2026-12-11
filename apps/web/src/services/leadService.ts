@@ -1,5 +1,4 @@
 import api from './api';
-import type { LeadGeneratedWebsite } from '../types/websiteSpecification';
 
 /**
  * Full Lead interface matching backend leads.js response exactly.
@@ -92,7 +91,6 @@ export interface Lead {
   };
   createdAt: string;
   updatedAt: string;
-  // REMOVED: generatedWebsite (not in backend lead object; use websiteService instead)
 }
 
 /**
@@ -227,7 +225,7 @@ export const leadService = {
 
   async getDashboardStats() {
     const response = await api.get('/leads/stats/dashboard');
-    return this._unwrap<{ totalLeads: number; highPriority: number; websitesGenerated: number; contacted: number }>(response);
+    return this._unwrap<{ totalLeads: number; highPriority: number; auditsCompleted: number; contacted: number }>(response);
   },
 
   async generateBrandDNA(id: string) {
@@ -235,14 +233,7 @@ export const leadService = {
     return response.data;
   },
 
-  /** Generate (or regenerate) the website specification for a lead. */
-  async generateWebsiteSpec(id: string) {
-    const response = await api.post<{
-      success: boolean;
-      data: LeadGeneratedWebsite;
-    }>(`/leads/${id}/website-spec`);
-    return response.data;
-  },
+
 };
 
 export default leadService;

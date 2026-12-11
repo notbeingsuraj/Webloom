@@ -50,8 +50,8 @@ export default function Dashboard() {
       badge: 'Priority',
     },
     {
-      name: 'Websites Generated', value: stats?.websitesGenerated ?? 0, detail: 'Offer packages ready', icon: <Building2 className="h-4 w-4" />,
-      tone: 'creative' as const, progress: null as number | null, badge: 'Generated',
+      name: 'Digital Audits', value: stats?.auditsCompleted ?? 0, detail: 'Presence reviews completed', icon: <Building2 className="h-4 w-4" />,
+      tone: 'creative' as const, progress: null as number | null, badge: 'Reviewed',
     },
     {
       name: 'Active Follow-ups', value: stats?.contacted ?? 0, detail: 'Require outreach', icon: <CheckCircle2 className="h-4 w-4" />,
@@ -167,7 +167,7 @@ export default function Dashboard() {
             </span>
             <span className="flex items-center gap-2 text-sm text-muted-foreground">
               <span className="h-2 w-2 rounded-full bg-creative" aria-hidden="true" />
-              Websites: <span className="font-semibold text-foreground">{stats?.websitesGenerated ?? 0}</span>
+              Digital audits: <span className="font-semibold text-foreground">{stats?.auditsCompleted ?? 0}</span>
             </span>
           </div>
         </header>

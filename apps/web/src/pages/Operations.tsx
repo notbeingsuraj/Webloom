@@ -14,7 +14,6 @@ import { API_HEALTH_AI_URL, API_HEALTH_SCRAPER_URL, API_HEALTH_URL, API_JOBS_URL
 
 const AI_HEALTH_STEPS: ProgressStep[] = [
   { label: 'Checking provider configs', duration: 500 },
-  { label: 'Probing Mercury 3', duration: 3000 },
   { label: 'Probing NVIDIA Nemotron', duration: 3000 },
   { label: 'Validating model availability', duration: 2000 },
   { label: 'Verifying structured output', duration: 2000 },
@@ -38,8 +37,7 @@ export default function Operations() {
 
   const checkAiHealth = useMutation({
     mutationFn: async () => {
-      const response = await api.get(API_HEALTH_AI_URL);
-      return response.data;
+      return await api.get(API_HEALTH_AI_URL);
     },
     onSuccess: (data) => {
       setAiHealth(data);
@@ -48,8 +46,7 @@ export default function Operations() {
 
   const checkScraperHealth = useMutation({
     mutationFn: async () => {
-      const response = await api.get(API_HEALTH_SCRAPER_URL);
-      return response.data;
+      return await api.get(API_HEALTH_SCRAPER_URL);
     },
     onSuccess: (data) => {
       setScraperHealth(data);
@@ -58,8 +55,7 @@ export default function Operations() {
 
   const checkSystemHealth = useMutation({
     mutationFn: async () => {
-      const response = await api.get(API_HEALTH_URL);
-      return response.data;
+      return await api.get(API_HEALTH_URL);
     },
     onSuccess: (data) => {
       setSystemHealth(data);
@@ -100,19 +96,17 @@ export default function Operations() {
     return () => clearInterval(interval);
   }, []);
 
-  // Mock system health data
   const systemMetrics = {
-    cpu: Math.floor(Math.random() * 30) + 10,
-    memory: Math.floor(Math.random() * 40) + 30,
-    disk: Math.floor(Math.random() * 20) + 10,
-    network: Math.floor(Math.random() * 5) + 1,
-    uptime: '2d 14h 32m',
-    nodeVersion: 'v20.12.0',
-    platform: 'linux',
+    uptime: systemHealth?.runtime?.uptimeSeconds != null ? `${Math.floor(systemHealth.runtime.uptimeSeconds / 3600)}h ${Math.floor((systemHealth.runtime.uptimeSeconds % 3600) / 60)}m` : 'Not reported',
+    nodeVersion: systemHealth?.runtime?.nodeVersion || 'Not reported',
+    platform: systemHealth?.runtime?.platform || 'Not reported',
+    pid: systemHealth?.runtime?.pid || 'Not reported',
+    storageFiles: systemHealth?.services?.storageFiles ?? null,
+    storageBytes: systemHealth?.services?.storageBytes ?? null
   };
 
   const aiProviders = aiHealth?.providers || {};
-  const aiChain = aiHealth?.chain || ['mercury', 'nvidia'];
+  const aiChain = aiHealth?.chain || ['nvidia'];
   const aiStatus = aiHealth?.status || 'unknown';
 
   const scraperStatus = scraperHealth?.status || 'unknown';
@@ -123,15 +117,15 @@ export default function Operations() {
     if (!provider) return null;
     const isPrimary = aiChain[0] === name;
     const status = provider.usable === true ? 'verified' : provider.configured ? 'warning' : 'new';
-    const label = name === 'mercury' ? 'Mercury 3' : name === 'nvidia' ? 'NVIDIA Nemotron 3 Ultra' : name;
+    const label = name === 'nvidia' ? 'NVIDIA Nemotron 3 Ultra' : name;
 
     return (
       <div className={cls('wl-card', 'p-5', 'transition-all', frac('hover:border-primary', '30'))}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className={cn('flex h-10 w-10 items-center justify-center rounded-xl', 
-              name === 'mercury' ? cls(frac('bg-primary', '12'), 'text-primary') : cls(frac('bg-ai', '12'), 'text-ai'))}>
-              {name === 'mercury' ? 'M3' : 'N3'}
+              cls(frac('bg-ai', '12'), 'text-ai'))}>
+              N3
             </div>
             <div>
               <p className="font-semibold text-foreground">{label}</p>
@@ -222,7 +216,7 @@ export default function Operations() {
                 </div>
                 <div>
                   <p className="wl-eyebrow">Provider chain</p>
-                  <p className="font-medium text-foreground">{aiChain.join(' -> ') || 'mercury -> nvidia'}</p>
+                  <p className="font-medium text-foreground">{aiChain.join(' -> ') || 'nvidia'}</p>
                 </div>
               </div>
               <StatusBadge status={aiStatus === 'healthy' ? 'verified' : aiStatus === 'degraded' ? 'warning' : 'danger'} />
@@ -230,7 +224,7 @@ export default function Operations() {
 
             {/* Provider Cards */}
             <div className="grid gap-4 sm:grid-cols-2">
-              {['mercury', 'nvidia'].map((name) => renderAiProviderCard(name))}
+              {['nvidia'].map((name) => renderAiProviderCard(name))}
             </div>
 
             {/* Circuit Breaker Status */}
@@ -240,13 +234,13 @@ export default function Operations() {
                 Circuit breaker status
               </h3>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {['mercury', 'nvidia'].map((name) => {
+                {['nvidia'].map((name) => {
                   const provider = aiProviders[name];
                   if (!provider) return null;
                   return (
                     <div key={name} className="rounded-xl border border-border bg-card p-4">
                       <div className="flex items-center gap-2 mb-2">
-                        <span className="font-medium text-foreground">{name === 'mercury' ? 'Mercury 3' : 'NVIDIA Nemotron'}</span>
+                        <span className="font-medium text-foreground">NVIDIA Nemotron</span>
                         <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em]', 
                           provider.circuitState === 'OPEN' ? cls(frac('bg-danger', '10'), 'text-danger') :
                           provider.circuitState === 'HALF_OPEN' ? cls(frac('bg-warning', '10'), 'text-warning-foreground') :
@@ -266,46 +260,13 @@ export default function Operations() {
               </div>
             </div>
 
-            {/* Provider Capabilities */}
+            {/* Provider configuration */}
             <div className="wl-card p-5">
-              <h3 className="font-semibold text-foreground mb-4 flex items-center gap-2">
+              <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-ai" />
-                Capability matrix
+                Provider configuration
               </h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-muted-foreground border-b border-border">
-                      <th className="text-left p-3 font-medium">Capability</th>
-                      <th className="text-center p-3 font-medium">Mercury 3</th>
-                      <th className="text-center p-3 font-medium">NVIDIA Nemotron</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {[
-                      { key: 'business_extraction', label: 'Business extraction', mercury: true, nvidia: true },
-                      { key: 'business_research', label: 'Business research', mercury: true, nvidia: true },
-                      { key: 'entity_resolution', label: 'Entity resolution', mercury: true, nvidia: true },
-                      { key: 'review_analysis', label: 'Review analysis', mercury: true, nvidia: true },
-                      { key: 'sentiment_classification', label: 'Sentiment classification', mercury: true, nvidia: true },
-                      { key: 'competitor_analysis', label: 'Competitor analysis', mercury: true, nvidia: true },
-                      { key: 'trend_classification', label: 'Trend classification', mercury: true, nvidia: true },
-                      { key: 'report_generation', label: 'Report generation', mercury: true, nvidia: true },
-                      { key: 'structured_output', label: 'Structured output', mercury: true, nvidia: false },
-                    ].map((row) => (
-                      <tr key={row.key} className={cls(frac('hover:bg-secondary', '50'))}>
-                        <td className="p-3 font-medium text-foreground">{row.label}</td>
-                        <td className="text-center p-3">
-                          {row.mercury ? <CheckCircle2 className="mx-auto h-4 w-4 text-verified" /> : <X className="mx-auto h-4 w-4 text-muted-foreground" />}
-                        </td>
-                        <td className="text-center p-3">
-                          {row.nvidia ? <CheckCircle2 className="mx-auto h-4 w-4 text-verified" /> : <X className="mx-auto h-4 w-4 text-muted-foreground" />}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <p className="text-sm leading-6 text-muted-foreground">NVIDIA is the only configured AI provider. Capability availability is determined by live provider health and actual request results; Webloom does not display a hard-coded compatibility matrix.</p>
             </div>
           </div>
         </div>
@@ -322,7 +283,7 @@ export default function Operations() {
                 </div>
                 <div>
                   <p className="wl-eyebrow">Google Maps scraper worker</p>
-                  <p className="font-medium text-foreground">Dockerized extraction service</p>
+                  <p className="font-medium text-foreground">Local extraction worker</p>
                 </div>
               </div>
               <StatusBadge status={scraperStatus === 'healthy' ? 'verified' : scraperStatus === 'degraded' ? 'warning' : 'danger'} />
@@ -452,49 +413,21 @@ export default function Operations() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mt-4">
-              <div className={cls('rounded-xl border border-border bg-gradient-to-br from-secondary via-card p-5', frac('to-primary', '5'))}>
-                <div className="flex items-center gap-3">
-                  <div className={cls('flex h-12 w-12 items-center justify-center rounded-xl', frac('bg-primary', '12'), 'text-primary')}>
-                    <Cpu className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <p className="wl-eyebrow">CPU Usage</p>
-                    <p className="font-display text-3xl font-bold tabular-nums text-foreground">{systemMetrics.cpu}%</p>
-                  </div>
-                </div>
+              <div className="wl-card p-5">
+                <p className="wl-eyebrow">Local storage files</p>
+                <p className="mt-2 font-display text-3xl font-bold tabular-nums text-foreground">{systemMetrics.storageFiles ?? '—'}</p>
               </div>
-              <div className={cls('rounded-xl border border-border bg-gradient-to-br from-secondary via-card p-5', frac('to-verified', '5'))}>
-                <div className="flex items-center gap-3">
-                  <div className={cls('flex h-12 w-12 items-center justify-center rounded-xl', frac('bg-verified', '12'), 'text-verified')}>
-                    <MemoryStick className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <p className="wl-eyebrow">Memory Usage</p>
-                    <p className="font-display text-3xl font-bold tabular-nums text-verified">{systemMetrics.memory}%</p>
-                  </div>
-                </div>
+              <div className="wl-card p-5">
+                <p className="wl-eyebrow">Local storage used</p>
+                <p className="mt-2 font-display text-3xl font-bold tabular-nums text-foreground">{systemMetrics.storageBytes == null ? '—' : `${(systemMetrics.storageBytes / (1024 * 1024)).toFixed(1)} MB`}</p>
               </div>
-              <div className={cls('rounded-xl border border-border bg-gradient-to-br from-secondary via-card p-5', frac('to-ai', '5'))}>
-                <div className="flex items-center gap-3">
-                  <div className={cls('flex h-12 w-12 items-center justify-center rounded-xl', frac('bg-ai', '12'), 'text-ai')}>
-                    <HardDrive className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <p className="wl-eyebrow">Disk Usage</p>
-                    <p className="font-display text-3xl font-bold tabular-nums text-ai">{systemMetrics.disk}%</p>
-                  </div>
-                </div>
+              <div className="wl-card p-5">
+                <p className="wl-eyebrow">AI provider</p>
+                <p className="mt-2 font-display text-xl font-bold text-foreground">NVIDIA only</p>
               </div>
-              <div className={cls('rounded-xl border border-border bg-gradient-to-br from-secondary via-card p-5', frac('to-opportunity', '5'))}>
-                <div className="flex items-center gap-3">
-                  <div className={cls('flex h-12 w-12 items-center justify-center rounded-xl', frac('bg-opportunity', '12'), 'text-opportunity')}>
-                    <Network className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <p className="wl-eyebrow">Network I/O</p>
-                    <p className="font-display text-3xl font-bold tabular-nums text-opportunity">{systemMetrics.network} MB/s</p>
-                  </div>
-                </div>
+              <div className="wl-card p-5">
+                <p className="wl-eyebrow">Persistence</p>
+                <p className="mt-2 font-display text-xl font-bold text-foreground">Local files</p>
               </div>
             </div>
 
@@ -519,7 +452,7 @@ export default function Operations() {
                 </div>
                 <div className="rounded-xl border border-border bg-card p-4">
                   <p className="wl-eyebrow">PID</p>
-                  <p className="font-mono text-foreground">{process.pid}</p>
+                  <p className="font-mono text-foreground">{systemMetrics.pid}</p>
                 </div>
               </div>
             </div>

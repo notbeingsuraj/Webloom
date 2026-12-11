@@ -2,7 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /leads/
-Disallow: /websites/
 Disallow: /dashboard
 Disallow: /admin
 Disallow: /authed

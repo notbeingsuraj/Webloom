@@ -1,5 +1,5 @@
 import express from 'express';
-import { ScrapingJobManager } from '../services/ScrapingJobManager.js';
+import ScrapingJobManager from '../services/ScrapingJobManager.js';
 import { SCRAPING_JOB_STATUS, SCRAPING_ERROR_CODES, ScrapingError, ScrapingValidationError } from '../scraping/ScrapingErrors.js';
 
 const router = express.Router();

@@ -1,6 +1,6 @@
 import app from './app.js';
 import { config } from './config/env.js';
-import { initializeDatabase } from './db/client.js';
+import { localStore } from './storage/LocalFileStore.js';
 import aiHealthService from './services/ai/AIHealthService.js';
 
 const PORT = config.port;
@@ -46,14 +46,8 @@ function renderAIBlock(health) {
 }
 
 async function start() {
-  // Initialize database before accepting requests
-  let dbReady = false;
-  try {
-    await initializeDatabase();
-    dbReady = true;
-  } catch (dbErr) {
-    console.error('⚠️  Database initialization failed:', dbErr.message);
-  }
+  // Initialize local file storage before accepting requests.
+  await localStore.initialize();
 
   const server = app.listen(PORT, () => {
     const geoStatus = config.geoapify.apiKey ? '✅ configured' : '⚠️  not configured (optional)';
@@ -63,7 +57,7 @@ async function start() {
     console.log('═══════════════════════════════════════════');
     console.log(`  Port:        ${PORT}`);
     console.log(`  Environment: ${config.nodeEnv}`);
-    console.log(`  Database:    ${dbReady ? '✅ ready' : '⚠️  not ready'}`);
+    console.log(`  Storage:     local files ready`);
     console.log(`  Geoapify:    ${geoStatus}`);
     console.log(`  Frontend:    ${config.frontendUrl}`);
     console.log(`  Health:      http://localhost:${PORT}/health`);

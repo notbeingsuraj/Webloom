@@ -47,7 +47,7 @@ const NAV_SECTIONS = [
       { label: 'Prospect Pipeline', to: '/operations/pipeline', match: (p: string) => p === '/operations/pipeline' },
       { label: 'Campaigns', to: '/operations/campaigns', match: (p: string) => p === '/operations/campaigns' },
       { label: 'Outreach', to: '/operations/outreach', match: (p: string) => p === '/operations/outreach' },
-      { label: 'Website Opportunities', to: '/operations/websites', match: (p: string) => p === '/operations/websites' },
+      { label: 'Digital Presence Opportunities', to: '/operations/websites', match: (p: string) => p === '/operations/websites' },
     ],
   },
   {

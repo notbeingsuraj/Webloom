@@ -5,7 +5,6 @@ import { Globe, Mail, MapPin, Phone, Sparkles, Trash2, Clock, Tag, ExternalLink,
 import StatusBadge from '../components/ui/StatusBadge';
 import ScoreIndicator from '../components/ui/ScoreIndicator';
 import AuditRow from '../components/ui/AuditRow';
-import WebsitePreview from '../components/WebsitePreview';
 import ReputationPanel from '../components/ReputationPanel';
 import OpportunityInsights from '../components/OpportunityInsights';
 import MissingIntelligence from '../components/MissingIntelligence';
@@ -15,7 +14,7 @@ import { toIntentItems, toTriggerItems, toObjectiveItems, toVisualDirectionData 
 import { resolveLeadScore } from '../utils/opportunityScore';
 import { leadService } from '../services/leadService';
 
-const tabs = ['Overview', 'Analysis', 'Website', 'Outreach'];
+const tabs = ['Overview', 'Analysis', 'Outreach'];
 
 /**
  * Format a single trust signal entry for display.
@@ -63,7 +62,7 @@ export default function LeadDetail() {
 
   // Tab state from URL query param
   const activeTab = searchParams.get('tab') || 'Overview';
-  const validTabs = ['Overview', 'Analysis', 'Website', 'Outreach'];
+  const validTabs = ['Overview', 'Analysis', 'Outreach'];
   const currentTab = validTabs.includes(activeTab) ? activeTab : 'Overview';
 
   const setActiveTab = (tab: string) => {
@@ -121,10 +120,7 @@ export default function LeadDetail() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['lead', id] }),
   });
 
-  const generateWebsiteMutation = useMutation({
-    mutationFn: () => leadService.generateWebsiteSpec(id!),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['lead', id] }),
-  });
+
 
   // ----- Opportunity score: ONE normalized source for both tabs -----
   const score = useMemo(
@@ -144,13 +140,6 @@ export default function LeadDetail() {
     if (total >= 60) return 'Promising lead with moderate urgency and a clear conversion path.';
     return 'There is potential, but the current digital presence needs strategic refinement.';
   }, [score]);
-
-  // ----- Website generation state -----
-  const websiteGenerateError = generateWebsiteMutation.isError
-    ? (generateWebsiteMutation.error as any)?.response?.data?.message ||
-      (generateWebsiteMutation.error as any)?.response?.data?.error ||
-      'The website specification could not be generated. Check the API and try again.'
-    : null;
 
   const analysisState = lead?.analysis?.brandStrategyStatus || 'not_attempted';
   const hasBrandDNA = !!lead?.analysis?.brandDNA;
@@ -761,15 +750,6 @@ export default function LeadDetail() {
             )}
           </div>
         </div>
-      )}
-
-      {currentTab === 'Website' && (
-        <WebsitePreview
-          website={undefined}
-          isGenerating={generateWebsiteMutation.isPending}
-          onGenerate={() => generateWebsiteMutation.mutate()}
-          generateError={websiteGenerateError}
-        />
       )}
 
       {currentTab === 'Outreach' && (

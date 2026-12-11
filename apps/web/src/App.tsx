@@ -2,7 +2,8 @@ import { Routes, Route } from 'react-router-dom';
 import Dashboard from './pages/Dashboard';
 import NewLead from './pages/NewLead';
 import LeadDetail from './pages/LeadDetail';
-import GeneratedSites from './pages/GeneratedSites';
+import IntelligenceDashboard from './pages/IntelligenceDashboard';
+import LocalStorage from './pages/LocalStorage';
 import LeadsList from './pages/LeadsList';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
@@ -17,13 +18,15 @@ function App() {
     <>
       <Routes>
         <Route path="/" element={<Layout />}>
-          <Route index element={<ErrorBoundary label="Dashboard"><Dashboard /></ErrorBoundary>} />
+          <Route index element={<ErrorBoundary label="Market Intelligence"><IntelligenceDashboard /></ErrorBoundary>} />
+          <Route path="intelligence" element={<ErrorBoundary label="Market Intelligence"><IntelligenceDashboard /></ErrorBoundary>} />
+          <Route path="crm" element={<ErrorBoundary label="CRM Dashboard"><Dashboard /></ErrorBoundary>} />
           <Route path="leads" element={<ErrorBoundary label="Leads"><LeadsList /></ErrorBoundary>} />
           <Route path="leads/new" element={<ErrorBoundary label="New Lead"><NewLead /></ErrorBoundary>} />
           <Route path="leads/:id" element={<ErrorBoundary label="Lead Detail"><LeadDetail /></ErrorBoundary>} />
-          <Route path="websites" element={<ErrorBoundary label="Generated Sites"><GeneratedSites /></ErrorBoundary>} />
           <Route path="reports" element={<ErrorBoundary label="Reports"><Reports /></ErrorBoundary>} />
           <Route path="settings" element={<ErrorBoundary label="Settings"><Settings /></ErrorBoundary>} />
+          <Route path="storage" element={<ErrorBoundary label="Local Storage"><LocalStorage /></ErrorBoundary>} />
         </Route>
         <Route path="*" element={<ErrorBoundary label="Not Found"><NotFound /></ErrorBoundary>} />
       </Routes>

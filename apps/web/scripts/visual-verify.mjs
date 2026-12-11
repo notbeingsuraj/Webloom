@@ -42,7 +42,8 @@ for (const viewport of [
     { name: 'dashboard', url: '/' },
     { name: 'newlead', url: '/leads/new' },
     { name: 'pricing', url: '/pricing' },
-    { name: 'websites', url: '/websites' },
+    { name: 'intelligence', url: '/intelligence' },
+    { name: 'storage', url: '/storage' },
     ...(leadId ? [{ name: 'leaddetail', url: `/leads/${leadId}` }] : []),
   ];
 

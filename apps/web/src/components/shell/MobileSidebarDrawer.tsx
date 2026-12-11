@@ -8,7 +8,6 @@ const NAV_ITEMS = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard, match: (p: string) => p === '/' },
   { label: 'Leads', to: '/leads', icon: CompassIcon, match: (p: string) => p === '/leads' },
   { label: 'Analyse', to: '/leads/new', icon: Sparkles, match: (p: string) => p === '/leads/new' },
-  { label: 'Websites', to: '/websites', icon: Globe2, match: (p: string) => p === '/websites' },
   { label: 'Reports', to: '/reports', icon: FileText, match: (p: string) => p === '/reports' },
   { label: 'Settings', to: '/settings', icon: SettingsIcon, match: (p: string) => p === '/settings' },
 ];

@@ -1,39 +1,25 @@
 import express from 'express';
 import { config } from '../config/env.js';
-import { getDb } from '../db/client.js';
+import { localStore } from '../storage/LocalFileStore.js';
 import aiService from '../services/AIService.js';
 
 const router = express.Router();
 
-function dbStatus() {
+router.get('/', async (req, res) => {
   try {
-    return getDb() ? 'ok' : 'unavailable';
-  } catch {
-    return 'error';
+    await localStore.initialize();
+    const storage = await localStore.stats();
+    res.json({ success: true, data: {
+      status: 'ok', timestamp: new Date().toISOString(), environment: config.nodeEnv,
+      version: '3.0.0', runtime: { nodeVersion: process.version, platform: process.platform, uptimeSeconds: Math.floor(process.uptime()), pid: process.pid }, services: {
+        storage: 'local_filesystem', storageFiles: storage.files, storageBytes: storage.bytes,
+        aiProvidersConfigured: aiService.getChainSummary().providers.filter((p) => p.configured).length,
+        geoapify: config.geoapify.apiKey ? 'configured' : 'optional'
+      }
+    }});
+  } catch (error) {
+    res.status(503).json({ success: false, data: { status: 'degraded', storage: 'unavailable' }, error: error.message });
   }
-}
-
-/**
- * GET /health
- * Basic liveness. Intentionally cheap — no AI probes here.
- */
-router.get('/', (req, res) => {
-  const status = dbStatus();
-  res.json({
-    success: true,
-    data: {
-      status: status === 'ok' ? 'ok' : 'degraded',
-      timestamp: new Date().toISOString(),
-      environment: config.nodeEnv,
-      version: '2.0.0',
-      services: {
-        database: status,
-        aiProvidersConfigured: aiService.getChainSummary()
-          .providers.filter((p) => p.configured).length,
-        geoapify: config.geoapify.apiKey ? 'configured' : 'optional',
-      },
-    },
-  });
 });
 
 /**

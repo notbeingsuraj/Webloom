@@ -630,11 +630,6 @@ export default function BusinessIntelligence() {
                 New lead analysis
               </Button>
             </Link>
-            <Link to="/websites">
-              <Button variant="secondary" className="w-full justify-start" leadingIcon={<Globe2 className="h-4 w-4" />}>
-                Generate website
-              </Button>
-            </Link>
             <Link to="/dashboard">
               <Button variant="secondary" className="w-full justify-start" leadingIcon={<Sparkles className="h-4 w-4" />}>
                 View dashboard

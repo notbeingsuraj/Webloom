@@ -1,7 +1,7 @@
 {
   "name": "webloom",
   "version": "1.0.0",
-  "description": "Internal Sales & Website Generation Platform",
+  "description": "Local-first business intelligence and market analytics platform",
   "private": true,
   "workspaces": [
     "apps/*",
@@ -16,9 +16,11 @@
     "build:web": "npm run build --workspace=apps/web"
   },
   "keywords": [
-    "lead-generation",
-    "website-builder",
-    "sales-automation"
+    "business-intelligence",
+    "market-intelligence",
+    "local-first",
+    "business-research",
+    "predictive-analytics"
   ],
   "author": "",
   "license": "ISC",

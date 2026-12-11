@@ -7,8 +7,7 @@
 import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import { requireApiKey, createApiKey, revokeApiKey, listApiKeys } from '../middleware/apiKeyAuth.js';
-import { initializeDatabase, getRawDb } from '../db/client.js';
-import { leadCache as leadsCache } from '../routes/leads.js';
+import { leadCache as leadsCache, persistLead } from '../routes/leads.js';
 
 const router = express.Router();
 
@@ -85,7 +84,6 @@ router.get('/dashboard', requireApiKey, async (req, res, next) => {
       highPriority: leads.filter(l => l.opportunityScore?.priority === 'high').length,
       mediumPriority: leads.filter(l => l.opportunityScore?.priority === 'medium').length,
       lowPriority: leads.filter(l => l.opportunityScore?.priority === 'low').length,
-      websitesGenerated: leads.filter(l => l.generatedWebsite).length,
       contacted: leads.filter(l => l.status === 'contacted' || l.status === 'won').length,
       won: leads.filter(l => l.status === 'won').length,
       thisMonth: leads.filter(l => {
@@ -137,7 +135,7 @@ router.get('/leads', requireApiKey, async (req, res, next) => {
       contact: lead.contact,
       businessData: lead.businessData,
       createdAt: lead.createdAt,
-      hasWebsiteSpec: !!lead.generatedWebsite,
+      hasDigitalAudit: !!lead.analysis?.audit,
       hasBrandDNA: !!lead.analysis?.brandDNA,
     }));
     
@@ -191,7 +189,6 @@ router.post('/leads/bulk-analyze', requireApiKey, async (req, res, next) => {
     const { default: BrandStrategyService } = await import('../services/BrandStrategyService.js');
     const { default: DigitalAuditService } = await import('../services/DigitalAuditService.js');
     const { default: CanonicalBusinessProfileService } = await import('../services/CanonicalBusinessProfileService.js');
-    const { default: LeadWebsiteSpecService } = await import('../services/LeadWebsiteSpecService.js');
     const { v4: uuidv4 } = await import('uuid');
     
     const results = [];
@@ -286,7 +283,7 @@ router.post('/leads/bulk-analyze', requireApiKey, async (req, res, next) => {
         };
         
         leadsCache.set(leadId, lead);
-        // Note: persistLead not available here, but cache works for pilot
+        await persistLead(lead);
         
         results.push({ url: googleMapsUrl, leadId, success: true });
         successCount++;
@@ -304,46 +301,6 @@ router.post('/leads/bulk-analyze', requireApiKey, async (req, res, next) => {
         summary: { total: urls.length, success: successCount, failed: failCount } 
       } 
     });
-  } catch (error) {
-    next(error);
-  }
-});
-
-/**
- * POST /api/agency/leads/:id/website-spec (Agency authenticated - generate website spec)
- */
-router.post('/leads/:id/website-spec', requireApiKey, async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const lead = leadsCache.get(id);
-    
-    if (!lead) {
-      return res.status(404).json({ success: false, error: 'Lead not found' });
-    }
-    
-    const { default: LeadWebsiteSpecService } = await import('../services/LeadWebsiteSpecService.js');
-    const { default: CanonicalBusinessProfileService } = await import('../services/CanonicalBusinessProfileService.js');
-    
-    const businessData = lead.analysis?.businessData;
-    const brandDNA = lead.analysis?.brandDNA ?? null;
-    const audit = lead.analysis?.audit ?? null;
-    
-    if (!businessData) {
-      return res.status(400).json({ success: false, error: 'No business data available' });
-    }
-    
-    const canonical = CanonicalBusinessProfileService.fromEntityData({ record: businessData });
-    if (!canonical.identity.name) {
-      return res.status(400).json({ success: false, error: 'Business identity missing' });
-    }
-    
-    const result = await LeadWebsiteSpecService.generate(businessData, brandDNA, audit);
-    
-    lead.generatedWebsite = result;
-    lead.updatedAt = new Date().toISOString();
-    leadsCache.set(id, lead);
-    
-    res.json({ success: true, data: result });
   } catch (error) {
     next(error);
   }
@@ -372,7 +329,6 @@ router.get('/leads/:id/export', requireApiKey, async (req, res, next) => {
         businessData: lead.businessData,
         analysis: lead.analysis,
         opportunityScore: lead.opportunityScore,
-        generatedWebsite: lead.generatedWebsite,
         createdAt: lead.createdAt,
       },
       exportedAt: new Date().toISOString(),

@@ -28,7 +28,7 @@ export const siteConfig = {
   description:
     'Webloom is an AI-powered web intelligence and business extraction platform. Resolve verified business identities, extract structured data, and generate conversion-ready websites.',
   ogImage: `${PRODUCTION_URL}/og-image.png`,
-  defaultTitle: 'Webloom | AI-Powered Web Intelligence',
+  defaultTitle: 'Webloom | Local Business Intelligence',
   analytics: {
     // Plausible-style analytics via environment configuration. No secrets are
     // embedded; if VITE_PUBLIC_ANALYTICS_DOMAIN is unset analytics is silently
@@ -69,7 +69,7 @@ export const siteConfig = {
 };
 
 export const routes = {
-  HOME: { path: '/', title: 'Webloom | AI-Powered Web Intelligence', description: 'Resolve verified business identities and generate conversion-ready websites with Webloom.' },
+  HOME: { path: '/', title: 'Webloom | AI-Powered Web Intelligence', description: 'Research local businesses, compare markets, and surface evidence-backed opportunities with Webloom.' },
   LEADS_NEW: { path: '/leads/new', title: 'Webloom | Business Intelligence Analysis', description: 'Paste a Google Maps URL to extract verified business intelligence, digital audit, and opportunity score.' },
   LEADS_DETAIL_PREFIX: { path: '/leads/:id', title: 'Webloom | Lead Workspace', description: 'Review a business analysis workspace.' },
   WEBSITES: { path: '/websites', title: 'Webloom | Generated Websites', description: 'Manage generated websites from business analyses.' },
