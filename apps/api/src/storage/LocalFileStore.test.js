@@ -42,7 +42,7 @@ test('LocalFileStore creates a backup without recursively copying backups', asyn
     const backup = await store.createBackup();
     const restored = await fs.readFile(path.join(backup.path, 'leads', 'example.json'), 'utf8');
     assert.deepEqual(JSON.parse(restored), { id: 'example' });
-    assert.deepEqual(await fs.readdir(path.join(backup.path, 'backups')), []);
+    await assert.rejects(() => fs.readdir(path.join(backup.path, 'backups')), { code: 'ENOENT' });
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

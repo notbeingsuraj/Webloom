@@ -9,6 +9,7 @@
  */
 
 import { spawn } from 'child_process';
+import fsSync from 'node:fs';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { SCRAPING_JOB_STATUS, SCRAPING_ERROR_CODES } from './ScrapingErrors.js';
@@ -26,7 +27,7 @@ function resolveBinaryPath() {
     return process.env.GOOGLE_MAPS_SCRAPER_BIN;
   }
   
-  const pathDirs = process.env.PATH.split(':');
+  const pathDirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
   for (const dir of pathDirs) {
     const candidates = [
       path.join(dir, 'google-maps-scraper'),
@@ -34,7 +35,7 @@ function resolveBinaryPath() {
     ];
     for (const candidate of candidates) {
       try {
-        const stat = require('fs').statSync(candidate);
+        const stat = fsSync.statSync(candidate);
         if (stat.isFile() && (stat.mode & 0o111)) {
           return candidate;
         }
@@ -51,7 +52,7 @@ function resolveBinaryPath() {
     
     for (const candidate of commonPaths) {
       try {
-        const stat = require('fs').statSync(candidate);
+        const stat = fsSync.statSync(candidate);
         if (stat.isFile() && (stat.mode & 0o111)) {
           return candidate;
         }

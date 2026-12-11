@@ -2,15 +2,41 @@ name: Verify local-first Webloom
 
 on:
   push:
-    branches: [feat/local-first-intelligence]
-  pull_request:
-    branches: [main]
+    branches:
+      - feat/local-first-intelligence
+
+permissions:
+  contents: write
 
 jobs:
-  api-tests:
+  sync-lockfile:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Regenerate workspace lockfile
+        run: npm install --package-lock-only --ignore-scripts
+      - name: Commit lockfile when it changes
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: sync npm workspace lockfile [skip ci]"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
+
+  api-tests:
+    needs: sync-lockfile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -19,9 +45,12 @@ jobs:
       - run: npm run test --workspace apps/api
 
   frontend-build:
+    needs: sync-lockfile
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 20

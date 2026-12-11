@@ -127,7 +127,8 @@ export function detectTrends(snapshots = []) {
 }
 
 export function forecastReviewGrowth(observations = [], horizonDays = 30) {
-  const points = observations.map((item, index) => ({ x: index, y: Number(item.reviewCount) }))
+  const points = observations.filter((item) => item?.reviewCount !== null && item?.reviewCount !== undefined)
+    .map((item, index) => ({ x: index, y: Number(item.reviewCount) }))
     .filter((point) => finiteNumber(point.y) && point.y >= 0);
   if (points.length < MIN_FORECAST_POINTS) {
     return { status: 'INSUFFICIENT_HISTORICAL_DATA', requiredObservations: MIN_FORECAST_POINTS, availableObservations: points.length, forecast: null };
@@ -210,7 +211,7 @@ export function buildCompetitorComparisons(leads = [], businessId = null) {
     peerAverageRating: ratings.length ? Number((ratings.reduce((sum, value) => sum + value, 0) / ratings.length).toFixed(2)) : null,
     peerAverageReviewCount: reviews.length ? Number((reviews.reduce((sum, value) => sum + value, 0) / reviews.length).toFixed(1)) : null,
     peers: peers.map((lead) => ({ id: lead._id, name: businessName(lead), category: businessCategory(lead), location: businessLocation(lead), rating: rating(lead), reviewCount: reviewCount(lead) })),
-    limitations: ['Comparisons use only businesses saved in this Webloom workspace.', 'The peer group is a simple category and location match, not a verified competitor relationship.']
+    limitations: ['Comparisons use only businesses saved in this Webloom workspace.', target ? 'The peer group is a simple category and location match, not a verified competitor relationship.' : 'Without a target business, this is a workspace-wide comparison set, not a competitor group.']
   };
 }
 

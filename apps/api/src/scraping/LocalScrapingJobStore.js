@@ -8,7 +8,13 @@
 import { promises as fs } from 'fs';
 import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 import { SCRAPING_JOB_STATUS } from './ScrapingErrors.js';
+
+function assertJobId(jobId) {
+  if (typeof jobId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(jobId)) throw new Error('Invalid scraping job ID');
+  return jobId;
+}
 
 export class LocalScrapingJobStore {
   constructor(dataDir) {
@@ -35,7 +41,8 @@ export class LocalScrapingJobStore {
   async createJob(job) {
     await this.initialize();
     
-    const jobFile = path.join(this.jobsDir, `${job.jobId}.json`);
+    const jobId = assertJobId(job.jobId);
+    const jobFile = path.join(this.jobsDir, `${jobId}.json`);
     const jobData = {
       ...job,
       createdAt: job.createdAt || new Date().toISOString(),
@@ -43,7 +50,7 @@ export class LocalScrapingJobStore {
     };
     
     // Atomic write: write to temp file then rename
-    const tempFile = `${jobFile}.tmp`;
+    const tempFile = `${jobFile}.${randomUUID()}.tmp`;
     await fs.writeFile(tempFile, JSON.stringify(jobData, null, 2), 'utf8');
     await fs.rename(tempFile, jobFile);
     
@@ -54,6 +61,7 @@ export class LocalScrapingJobStore {
    * Get a scraping job by ID
    */
   async getJob(jobId) {
+    jobId = assertJobId(jobId);
     await this.initialize();
     
     const jobFile = path.join(this.jobsDir, `${jobId}.json`);
@@ -73,6 +81,7 @@ export class LocalScrapingJobStore {
    * Update a scraping job
    */
   async updateJob(jobId, updates) {
+    jobId = assertJobId(jobId);
     await this.initialize();
     
     const job = await this.getJob(jobId);
@@ -85,7 +94,7 @@ export class LocalScrapingJobStore {
     };
     
     const jobFile = path.join(this.jobsDir, `${jobId}.json`);
-    const tempFile = `${jobFile}.tmp`;
+    const tempFile = `${jobFile}.${randomUUID()}.tmp`;
     
     await fs.writeFile(tempFile, JSON.stringify(updated, null, 2), 'utf8');
     await fs.rename(tempFile, jobFile);
@@ -97,6 +106,7 @@ export class LocalScrapingJobStore {
    * Delete a job and its associated files
    */
   async deleteJob(jobId) {
+    jobId = assertJobId(jobId);
     await this.initialize();
     
     const job = await this.getJob(jobId);
@@ -168,38 +178,10 @@ export class LocalScrapingJobStore {
   }
 
   /**
-   * Update job with new data
-   */
-  async updateJob(jobId, updates) {
-    const jobFile = path.join(this.jobsDir, `${jobId}.json`);
-    const tempFile = `${jobFile}.tmp`;
-    
-    try {
-      const content = await fs.readFile(jobFile, 'utf8');
-      const job = JSON.parse(content);
-      
-      const updated = {
-        ...job,
-        ...updates,
-        updatedAt: new Date().toISOString(),
-      };
-      
-      await fs.writeFile(tempFile, JSON.stringify(updated, null, 2), 'utf8');
-      await fs.rename(tempFile, jobFile);
-      
-      return updated;
-    } catch (error) {
-      if (error.code === 'ENOENT') {
-        return null;
-      }
-      throw error;
-    }
-  }
-
-  /**
    * Get job results
    */
   async getResults(jobId) {
+    jobId = assertJobId(jobId);
     const resultsFile = path.join(this.resultsDir, `${jobId}.jsonl`);
     
     try {
@@ -218,6 +200,7 @@ export class LocalScrapingJobStore {
    * Save results incrementally
    */
   async appendResults(jobId, businesses) {
+    jobId = assertJobId(jobId);
     await this.initialize();
     const resultsFile = path.join(this.resultsDir, `${jobId}.jsonl`);
     
@@ -229,6 +212,7 @@ export class LocalScrapingJobStore {
    * Save input queries for a job
    */
   async saveInput(jobId, queries) {
+    jobId = assertJobId(jobId);
     await this.initialize();
     const inputFile = path.join(this.inputsDir, `${jobId}.txt`);
     await fs.writeFile(inputFile, queries.join('\n'), 'utf8');
@@ -238,6 +222,7 @@ export class LocalScrapingJobStore {
    * Get input queries for a job
    */
   async getInput(jobId) {
+    jobId = assertJobId(jobId);
     const inputFile = path.join(this.inputsDir, `${jobId}.txt`);
     
     try {
@@ -253,6 +238,7 @@ export class LocalScrapingJobStore {
    * Get job status without full results
    */
   async getJobStatus(jobId) {
+    jobId = assertJobId(jobId);
     const job = await this.getJob(jobId);
     if (!job) return null;
     

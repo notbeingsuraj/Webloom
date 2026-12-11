@@ -83,7 +83,7 @@ router.post('/predictions/:businessId/review-growth', async (req, res, next) => 
     const { businessId } = req.params;
     const observations = await localStore.listJSON(`businesses/${businessId}/history`);
     const forecast = forecastReviewGrowth(observations
-      .filter((item) => Number.isFinite(Number(item.reviewCount)))
+      .filter((item) => item.reviewCount !== null && item.reviewCount !== undefined && Number.isFinite(Number(item.reviewCount)))
       .sort((a, b) => new Date(a.capturedAt) - new Date(b.capturedAt))
       .map((item) => ({ capturedAt: item.capturedAt, reviewCount: Number(item.reviewCount) })),
       req.body?.horizonDays || 30);

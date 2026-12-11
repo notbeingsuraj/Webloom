@@ -323,7 +323,7 @@ export const config = {
     emailExtraction: process.env.GOOGLE_MAPS_SCRAPER_EMAIL_EXTRACTION === 'true',
     extraReviews: process.env.GOOGLE_MAPS_SCRAPER_EXTRA_REVIEWS === 'true',
     binaryPath: process.env.GOOGLE_MAPS_SCRAPER_BIN || null,
-    dataDir: process.env.GOOGLE_MAPS_SCRAPER_DATA_DIR || './data/google-maps-scraper',
+    dataDir: process.env.GOOGLE_MAPS_SCRAPER_DATA_DIR || `${process.env.WEBLOOM_DATA_DIR || './data'}/google-maps-scraper`,
   },
   // Geoapify configuration (DEPRECATED - Replaced by Google Maps Scraper)
   // Kept for reference but not used in active pipeline
