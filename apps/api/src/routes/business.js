@@ -1,10 +1,64 @@
 import express from 'express';
+import { v4 as uuidv4 } from 'uuid';
+import { leadCache, persistLead } from './leads.js';
 import BusinessResearchService from '../services/BusinessResearchService.js';
 import BusinessDataExtractor from '../services/BusinessDataExtractor.js';
 import CanonicalBusinessProfileService from '../services/CanonicalBusinessProfileService.js';
 import AIService from '../services/AIService.js';
 
 const router = express.Router();
+async function persistResearchAsLead({ canonical, rawIntelligence, sourceUrl, brandDNA = null, brandStrategyStatus = 'not_attempted' }) {
+  const now = new Date().toISOString();
+  const identity = canonical?.identity || {};
+  const business = canonical?.business || {};
+  const reputation = canonical?.reputation || {};
+  const sourceKey = sourceUrl || `name:${identity.name || 'unknown'}|address:${identity.address || ''}`;
+  const existing = Array.from(leadCache.values()).find((lead) => lead.source?.researchKey === sourceKey || (sourceUrl && lead.source?.googleMapsUrl === sourceUrl));
+  const id = existing?._id || uuidv4();
+  const lead = {
+    ...(existing || {}),
+    _id: id,
+    leadName: existing?.leadName || identity.name || null,
+    internalNotes: existing?.internalNotes || '',
+    customInstructions: existing?.customInstructions || '',
+    status: existing?.status || 'new',
+    source: { ...(existing?.source || {}), googleMapsUrl: sourceUrl || null, researchKey: sourceKey, extractedAt: now },
+    businessName: identity.name || null,
+    businessCategory: business.category || null,
+    location: {
+      address: identity.address || null,
+      city: identity.addressComponents?.city || null,
+      state: identity.addressComponents?.state || null,
+      country: identity.addressComponents?.country || null,
+      coordinates: identity.coordinates || null
+    },
+    contact: { phone: identity.phone || null, email: business.email || null, website: identity.website || null },
+    businessData: {
+      rating: reputation.rating ?? null,
+      reviewCount: reputation.reviewCount ?? null,
+      services: business.services || [],
+      openingHours: business.hours || null,
+      reputation,
+      reviews: reputation.reviews || [],
+      reviewSummary: reputation.reviewSummary || null
+    },
+    analysis: {
+      ...(existing?.analysis || {}),
+      businessData: rawIntelligence,
+      brandDNA,
+      brandStrategyStatus,
+      extractedAt: now,
+      audit: existing?.analysis?.audit || null
+    },
+    opportunityScore: existing?.opportunityScore || null,
+    createdAt: existing?.createdAt || now,
+    updatedAt: now
+  };
+  leadCache.set(id, lead);
+  await persistLead(lead);
+  return id;
+}
+
 
 /**
  * POST /api/business/analyze
@@ -157,12 +211,15 @@ router.post('/analyze', async (req, res, next) => {
       providerIdentities: persistedProviders,
     });
 
+    const localLeadId = await persistResearchAsLead({ canonical, rawIntelligence, sourceUrl: googleMapsUrl, brandDNA: businessDNA, brandStrategyStatus });
+
     res.json({
       success: true,
       data: {
         business: canonical,
         businessDNA,
         brandStrategy: { status: brandStrategyStatus },
+        localLeadId,
       },
       meta: {
         source: 'geoapify_and_web_extraction',
@@ -258,12 +315,15 @@ router.post('/research', async (req, res, next) => {
       providerIdentities: persistedProviders,
     });
 
+    const localLeadId = await persistResearchAsLead({ canonical, rawIntelligence: result.intelligence, sourceUrl: googleMapsUrl });
+
     res.json({
       success: true,
       data: canonical,
       meta: {
         extractedAt: new Date().toISOString(),
         sourceUrl: googleMapsUrl,
+        localLeadId,
         providers: result.provider,
         validationIssues: result.validation?.issues?.length ? result.validation.issues.map((i) => i.field) : [],
         // P1.4: endpoint-specific analysis metadata preserved separately

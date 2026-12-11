@@ -9,7 +9,7 @@ Webloom stores research results, business profiles, historical snapshots, predic
 3. Set `WEBLOOM_DATA_DIR=./data` if you want to choose the local workspace directory.
 4. Start the API and frontend using the scripts below.
 
-The `data/` directory is intentionally excluded from Git. Back it up separately; it contains your personal research history. Google Maps scraping uses the configured local scraper worker endpoint and does not require Webloom to run Docker or a database.
+The `data/` directory is intentionally excluded from Git. Back it up separately; it contains your personal research history. Google Maps scraping runs the locally installed `gosom/google-maps-scraper` binary. Put `google-maps-scraper` on your `PATH` or set `GOOGLE_MAPS_SCRAPER_BIN` to its absolute path. Webloom itself does not require Docker or a database.
 
 
 <p align="center">
