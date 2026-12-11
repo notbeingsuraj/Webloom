@@ -5,7 +5,7 @@
  * It coordinates providers, routing, health, quotas, costs, and fallbacks.
  */
 
-import ModelRegistry from './ModelRegistry.js';
+import ModelRegistry from './modelRegistry.js';
 import ProviderRegistry from './ProviderRegistry.js';
 import CapabilityRouter from './CapabilityRouter.js';
 import { ProviderHealthMonitor } from './ProviderHealthMonitor.js';
