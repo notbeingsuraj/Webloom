@@ -37,7 +37,7 @@ import {
 } from './AcquisitionResult.js';
 import { runCandidatePipeline } from './CandidatePipeline.js';
 import { normalizeField, stripObjectToString } from './FieldNormalizer.js';
-import { getSourceCache } from '../db/SourceCache.js';
+import { getSourceCache } from '../storage/LocalSourceCache.js';
 import { validateFetchUrl } from '../utils/ssrfValidator.js';
 
 // PHASE 20: in-memory extraction cache replaced by persistent local JSON source cache.
