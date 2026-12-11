@@ -4,7 +4,7 @@
  */
 
 import { config } from '../config/env.js';
-import ModelRegistry, { estimateCost, getModelsByCapability, getFreeTierModels } from './ModelRegistry.js';
+import ModelRegistry, { estimateCost, getModelsByCapability, getFreeTierModels } from './modelRegistry.js';
 import ProviderRegistry from './ProviderRegistry.js';
 import { ProviderHealthMonitor } from './ProviderHealthMonitor.js';
 import { QuotaManager } from './QuotaManager.js';
