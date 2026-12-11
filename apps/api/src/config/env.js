@@ -6,17 +6,16 @@ dotenv.config();
  * No AI key is hard-required at boot.
  *
  * The previous design exited the process when the single gateway key was
- * absent, which made the API unusable for every non-AI feature (caching, DB,
- * providers) whenever AI happened to be misconfigured. AI is now one of three
- * independent providers: at least one usable provider is required for AI
- * features, and /health/ai reports exactly which are available.
+ * absent, which made the API unusable for non-AI features when AI was
+ * misconfigured. AI is optional at boot; NVIDIA availability is reported by
+ * the health endpoints.
  */
 const hasAnyAIProviderKey = Boolean(
   process.env.NVIDIA_API_KEY || process.env.LOCAL_AI_BASE_URL,
 );
 
 export const config = {
-  port: process.env.PORT || 5001,
+  port: (() => { const value = Number.parseInt(process.env.PORT || process.env.API_PORT || '5001', 10); return Number.isInteger(value) && value > 0 && value <= 65535 ? value : 5001; })(),
   nodeEnv: process.env.NODE_ENV || 'development',
   debugBusinessAnalysis: process.env.DEBUG_BUSINESS_ANALYSIS === 'true',
   storage: { dataDir: process.env.WEBLOOM_DATA_DIR || './data' },
