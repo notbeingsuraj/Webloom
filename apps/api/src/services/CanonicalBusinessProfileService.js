@@ -52,7 +52,7 @@
  *      fromBusinessProfile / fromEntityData are synchronous and pure:
  *      no network, no fetch(), no AI, no DB writes, no mutation of input
  *      (structurally-cloned only; the source object is never modified).
- *      fromPersistedEntity performs DB READS only — it never creates/updates
+ *      fromPersistedEntity reads a supplied repository only — it never creates/updates
  *      entities, canonical fields, observations, or provider identities, and
  *      never performs entity resolution as a side effect.
  *
@@ -91,11 +91,9 @@ export const PROVENANCE_PRIORITY = Object.freeze({
   ai_generated: 0.5,
 });
 
-// Read-only schema access for fromPersistedEntity's provider-identity query
+// Repository adapter for fromPersistedEntity
 // (mirrors IdentityRepository's drizzle usage; imported lazily to avoid a
 // hard dependency for in-memory-only consumers).
-import { eq } from 'drizzle-orm';
-import { ProviderIdentity } from '../db/schema.js';
 
 // Canonical fieldPaths (contract) → all source shapes that may carry them.
 // The FIRST non-null read wins. Shapes are tried in order: flat provider →
@@ -870,21 +868,21 @@ class CanonicalBusinessProfileService {
   }
 
   /**
-   * Project a PERSISTED entity (from IdentityRepository / DB) into the
+   * Project a PERSISTED entity from a supplied repository into the
    * canonical shape. PURE READ — reads existing repository state and projects
    * it. NEVER creates/updates entities, canonical fields, observations,
    * provider identities, and never resolves entities as a side effect.
    *
    * Accepts:
-   *   - an IdentityRepository instance (then entityId is required)
+   *   - a repository-shaped record adapter (then entityId is required)
    *   - a repository-shaped object with getEntityById / findProviderIdentities /
    *     getCanonicalFields / getObservations
    *   - a pre-loaded entity object (with optional .canonicalFields /
    *     .providerIdentities / .observations)
    *
-   * @param {string|Object} entityIdOrRepo - entityId, IdentityRepository, or
+   * @param {string|Object} entityIdOrRepo - entityId, repository adapter, or
    *   a repository-shaped object / pre-loaded entity object
-   * @param {IdentityRepository|Object|null} [repo] - repository (when the
+   * @param {Object|null} [repo] - repository (when the
    *   first argument is an entityId). The argument order is tolerant:
    *   fromPersistedEntity(repo, entityId) and
    *   fromPersistedEntity(entityId, repo) both work.
@@ -933,37 +931,9 @@ class CanonicalBusinessProfileService {
       : [];
     const providerIdentities = typeof repoInstance.findProviderIdentities === 'function'
       ? repoInstance.findProviderIdentities(entityId)
-      : this._findProviderIdentitiesByEntity(repoInstance, entityId);
+      : [];
 
     return this._projectLoadedEntity({ entity, canonicalFields, observations, providerIdentities });
-  }
-
-  /**
-   * Read provider identities for an entity directly when the repository does
-   * not expose findProviderIdentities(). READ-ONLY query against
-   * provider_identity by entity_id. Returns [] on any read failure (a read
-   * failure never mutates state).
-   * @private
-   */
-  _findProviderIdentitiesByEntity(repoInstance, entityId) {
-    if (!repoInstance?.db || !entityId) return [];
-    try {
-      const rows = repoInstance.db
-        .select()
-        .from(ProviderIdentity)
-        .where(eq(ProviderIdentity.entityId, entityId))
-        .all();
-      return rows.map((row) => ({
-        provider: row.provider,
-        providerRecordId: row.providerRecordId,
-        resolutionMethod: row.resolutionMethod,
-        resolutionConfidence: row.resolutionConfidence,
-        firstSeen: row.firstSeen,
-        lastSeen: row.lastSeen,
-      }));
-    } catch {
-      return [];
-    }
   }
 
   /**

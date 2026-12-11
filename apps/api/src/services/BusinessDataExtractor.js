@@ -40,7 +40,7 @@ import { normalizeField, stripObjectToString } from './FieldNormalizer.js';
 import { getSourceCache } from '../db/SourceCache.js';
 import { validateFetchUrl } from '../utils/ssrfValidator.js';
 
-// PHASE 20: in-memory extraction cache replaced by persistent SQLite SourceCache.
+// PHASE 20: in-memory extraction cache replaced by persistent local JSON source cache.
 // Survives process restart, supports TTL, and keeps SOURCE cache identity
 // separate from provider record identity and business entity identity (#17).
 // _sourceCache is lazily initialized to keep 'source-cache.db' out of the
@@ -84,7 +84,7 @@ class BusinessDataExtractor {
     // Initialize providers
     this.websiteProvider = new OfficialWebsiteProvider();
     this.parser = GoogleMapsUrlParserProvider;
-    // Lazy SourceCache singleton (SQLite-backed, persistent across restarts)
+    // Lazy SourceCache singleton (local-file-backed, persistent across restarts)
     this._cache = null;
   }
 
@@ -111,7 +111,7 @@ class BusinessDataExtractor {
   }
 
   /**
-   * Check cache for existing extraction (SQLite-backed, TTL-aware)
+   * Check cache for existing extraction (local-file-backed, TTL-aware)
    *
    * @returns {Object|null} the stored extraction result (with cached flags),
    *   or null on miss. Backward compatible with prior in-memory cache which
@@ -136,7 +136,7 @@ class BusinessDataExtractor {
   }
 
   /**
-   * Store extraction in cache (SQLite-backed, TTL-aware)
+   * Store extraction in cache (local-file-backed, TTL-aware)
    */
   setCachedExtraction(url, data) {
     const normalized = this.normalizeUrl(url);
@@ -1639,14 +1639,14 @@ Rules:
   }
 
   /**
-   * Clear cache (SQLite: purge all source-cache rows) — for testing/admin
+   * Clear the local JSON source cache — for testing/admin
    */
   clearCache() {
-    this._cacheInstance().delete();
+    this._cacheInstance().clear();
   }
 
   /**
-   * Get cache stats (SQLite-backed)
+   * Get cache stats (local-file-backed)
    */
   getCacheStats() {
     const stats = this._cacheInstance().stats();
