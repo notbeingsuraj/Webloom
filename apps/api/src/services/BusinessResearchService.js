@@ -614,7 +614,10 @@ class BusinessResearchService {
             // Keep the initial business lookup bounded. Extended review crawling
             // is opt-in because it can dominate end-to-end lead latency.
             timeoutMs: config?.googleMapsScraper?.singleBusinessTimeoutMs || 30000,
-            fastMode: config?.googleMapsScraper?.fastMode !== false,
+            // Direct /place/ URLs identify one exact listing. Use the normal
+            // detail path; upstream fast mode is for search results and requires
+            // -geo, so enabling it here makes valid place URLs fail.
+            fastMode: false,
             exitOnInactivity: '30s',
             extraReviews: config?.googleMapsScraper?.extraReviews === true,
             onProgress: (job) => {
@@ -635,7 +638,16 @@ class BusinessResearchService {
               maxResults: 10,
               depth: 1,
               timeoutMs: config?.googleMapsScraper?.timeoutMs || 45000,
-              fastMode: config?.googleMapsScraper?.fastMode !== false,
+              // Fast mode is valid only with a geographic search anchor.
+              // Maps search URLs may provide a viewport center; plain text
+              // searches without coordinates must use the normal mode.
+              fastMode: config?.googleMapsScraper?.fastMode !== false
+                && hints.latitude != null && hints.longitude != null,
+              geo: hints.latitude != null && hints.longitude != null
+                ? `${hints.latitude},${hints.longitude}`
+                : undefined,
+              zoom: 15,
+              radius: 5000,
               exitOnInactivity: '30s',
               extraReviews: config?.googleMapsScraper?.extraReviews === true,
               onProgress: (job) => {
@@ -1575,7 +1587,7 @@ class BusinessResearchService {
         schema: buildEnrichmentSchema(),
         temperature: 0.2,
         maxTokens: 2200,
-        totalBudgetMs: 12000,
+        totalBudgetMs: 6000,
         systemPrompt: 'You enrich business profiles from verified structured facts. You return JSON only. You never fabricate contact details, addresses, or URLs — an honest null is always preferred over an invented value.',
       });
 
