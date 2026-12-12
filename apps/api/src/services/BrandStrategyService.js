@@ -59,6 +59,7 @@ class BrandStrategyService {
           // Keep brand strategy bounded: extraction and deterministic review analytics
           // must remain usable even when the NVIDIA reasoning endpoint is slow.
           totalBudgetMs: 90000,
+        attemptTimeoutMs: 6000,
           systemPrompt,
         });
 
