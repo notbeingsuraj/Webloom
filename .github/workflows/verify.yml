@@ -6,6 +6,7 @@ on:
       - main
       - feat/local-first-intelligence
       - fix/brand-dna-resilience-design
+      - fix/scraper-profile-normalization-market-intel
 
 permissions:
   contents: write
