@@ -851,7 +851,8 @@ Rules:
         model: 'reasoning',
         schema,
         temperature: 0.1,
-        maxTokens: 6000,
+        maxTokens: 3500,
+        totalBudgetMs: 12000,
         systemPrompt: `You are a business information extractor. Analyze the following data retrieved from a Google Maps page and extract structured business information. Return ONLY valid JSON matching the exact schema provided. No markdown, no explanations, no extra text.`,
       });
 
