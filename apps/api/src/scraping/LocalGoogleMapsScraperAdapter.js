@@ -1,90 +1,76 @@
 /**
- * LocalGoogleMapsScraperAdapter - Native CLI integration for gosom/google-maps-scraper
- * 
- * Replaces HTTP-based adapter with direct binary execution via child_process.spawn.
- * Uses the official gosom/google-maps-scraper binary.
- * 
- * Upstream: https://github.com/gosom/google-maps-scraper
- * Binary releases: https://github.com/gosom/google-maps-scraper/releases
+ * Native CLI adapter for gosom/google-maps-scraper.
+ *
+ * Runs the official release binary directly. No Docker daemon, scraper HTTP
+ * service, or database is required. The binary writes JSON Lines to a
+ * per-request temporary file, which avoids mixing progress logs with results.
  */
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 
-import { spawn } from 'child_process';
-import fsSync from 'node:fs';
-import { promises as fs } from 'fs';
-import path from 'path';
-import { SCRAPING_JOB_STATUS, SCRAPING_ERROR_CODES } from './ScrapingErrors.js';
+const DEFAULT_TIMEOUT_MS = Number.parseInt(process.env.GOOGLE_MAPS_SCRAPER_TIMEOUT_MS || '300000', 10);
+const DEFAULT_CONCURRENCY = Number.parseInt(process.env.GOOGLE_MAPS_SCRAPER_CONCURRENCY || '1', 10);
+const DEFAULT_MAX_RESULTS = Number.parseInt(process.env.GOOGLE_MAPS_SCRAPER_MAX_RESULTS || '10', 10);
 
-const DEFAULT_SCRAPER_URL = 'http://localhost:8080';
-const DEFAULT_TIMEOUT_MS = parseInt(process.env.GOOGLE_MAPS_SCRAPER_TIMEOUT_MS || '300000', 10);
-const DEFAULT_CONCURRENCY = parseInt(process.env.GOOGLE_MAPS_SCRAPER_CONCURRENCY || '2', 10);
-const DEFAULT_MAX_RESULTS = parseInt(process.env.GOOGLE_MAPS_SCRAPER_MAX_RESULTS || '100', 10);
-const DEFAULT_JOB_RETRIES = parseInt(process.env.GOOGLE_MAPS_SCRAPER_JOB_RETRIES || '2', 10);
-const EMAIL_EXTRACTION = process.env.GOOGLE_MAPS_SCRAPER_EMAIL_EXTRACTION === 'true';
-const EXTRA_REVIEWS = process.env.GOOGLE_MAPS_SCRAPER_EXTRA_REVIEWS === 'true';
-
-function resolveBinaryPath() {
-  if (process.env.GOOGLE_MAPS_SCRAPER_BIN) {
-    return process.env.GOOGLE_MAPS_SCRAPER_BIN;
-  }
-  
-  const pathDirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
-  for (const dir of pathDirs) {
-    const candidates = [
-      path.join(dir, 'google-maps-scraper'),
-      path.join(dir, 'google-maps-scraper.exe'),
-    ];
-    for (const candidate of candidates) {
-      try {
-        const stat = fsSync.statSync(candidate);
-        if (stat.isFile() && (stat.mode & 0o111)) {
-          return candidate;
-        }
-      } catch {}
-    }
-    
-    const commonPaths = [
-      '/usr/local/bin/google-maps-scraper',
-      '/opt/homebrew/bin/google-maps-scraper',
-      '/usr/bin/google-maps-scraper',
-      path.join(process.cwd(), 'google-maps-scraper'),
-      path.join(process.cwd(), 'bin', 'google-maps-scraper'),
-    ];
-    
-    for (const candidate of commonPaths) {
-      try {
-        const stat = fsSync.statSync(candidate);
-        if (stat.isFile() && (stat.mode & 0o111)) {
-          return candidate;
-        }
-      } catch {}
-    }
-    
-    return null;
+function isExecutable(file) {
+  try {
+    const stat = fs.statSync(file);
+    return stat.isFile() && (process.platform === 'win32' || (stat.mode & 0o111) !== 0);
+  } catch {
+    return false;
   }
 }
 
-const BINARY_PATH = resolveBinaryPath();
-const BINARY_AVAILABLE = BINARY_PATH !== null;
+function resolveBinaryPath() {
+  const explicit = process.env.GOOGLE_MAPS_SCRAPER_BIN;
+  if (explicit) return isExecutable(explicit) ? explicit : null;
+
+  const names = process.platform === 'win32'
+    ? ['google-maps-scraper.exe', 'google-maps-scraper']
+    : ['google-maps-scraper'];
+  const candidates = [];
+  for (const dir of (process.env.PATH || '').split(path.delimiter).filter(Boolean)) {
+    for (const name of names) candidates.push(path.join(dir, name));
+  }
+  candidates.push(
+    path.join(os.homedir(), '.local', 'bin', 'google-maps-scraper'),
+    '/usr/local/bin/google-maps-scraper',
+    '/opt/homebrew/bin/google-maps-scraper',
+    '/usr/bin/google-maps-scraper',
+    path.resolve(process.cwd(), 'google-maps-scraper'),
+    path.resolve(process.cwd(), 'bin', 'google-maps-scraper'),
+  );
+  return candidates.find(isExecutable) || null;
+}
+
+function parseJsonLines(text) {
+  return String(text || '').split(/\r?\n/).filter(Boolean).flatMap((line) => {
+    try {
+      const value = JSON.parse(line);
+      if (!value || typeof value !== 'object') return [];
+      // The upstream CLI emits JSONL business objects. Ignore structured logs.
+      if (value.level || value.msg || value.time && !value.title && !value.name) return [];
+      return [value];
+    } catch {
+      return [];
+    }
+  });
+}
 
 export class LocalGoogleMapsScraperAdapter {
   constructor(options = {}) {
-    this.binaryPath = options.binaryPath || BINARY_PATH;
-    this.baseUrl = options.baseUrl || 'http://localhost:8080';
-    this.timeoutMs = options.timeoutMs || 300000;
-    this.defaultConcurrency = options.concurrency || 2;
-    this.defaultMaxResults = options.maxResults || 100;
-    this.defaultJobRetries = options.jobRetries || 2;
-    this.emailExtraction = options.emailExtraction !== undefined ? options.emailExtraction : false;
-    this.extraReviews = options.extraReviews !== undefined ? options.extraReviews : false;
-    
-    this._abortController = null;
-    this._activeProcess = null;
-    this._jobOutputFile = null;
-    this._jobInputFile = null;
+    this.binaryPath = options.binaryPath || resolveBinaryPath();
+    this.timeoutMs = options.timeoutMs || DEFAULT_TIMEOUT_MS;
+    this.defaultConcurrency = options.concurrency || DEFAULT_CONCURRENCY;
+    this.defaultMaxResults = options.maxResults || DEFAULT_MAX_RESULTS;
+    this.activeProcesses = new Set();
   }
 
   isAvailable() {
-    return BINARY_AVAILABLE && this.binaryPath !== null;
+    return Boolean(this.binaryPath && isExecutable(this.binaryPath));
   }
 
   getBinaryPath() {
@@ -92,370 +78,149 @@ export class LocalGoogleMapsScraperAdapter {
   }
 
   async validateBinary() {
-    if (!this.isAvailable()) {
-      return { valid: false, error: 'Binary not found' };
-    }
-    
+    if (!this.isAvailable()) return { valid: false, error: 'Official scraper binary not found' };
     try {
-      const result = await this._runCommand(['--version']);
-      return {
-        valid: true,
-        version: result.stdout.trim(),
-      };
+      const result = await this._run(['--version'], { timeoutMs: 10000 });
+      return { valid: true, version: result.stdout.trim() || 'installed' };
     } catch (error) {
       return { valid: false, error: error.message };
     }
   }
 
-  async submitJob({ queries, config = {} }) {
-    if (!queries || !queries.length) {
-      throw new Error('At least one query is required');
-    }
-
-    if (!this.isAvailable()) {
-      throw new Error('Google Maps Scraper binary not found. Set GOOGLE_MAPS_SCRAPER_BIN or install from https://github.com/gosom/google-maps-scraper/releases');
-    }
-
-    const args = this._buildArgs(queries, config);
-    const inputText = queries.join('\n');
-    const result = await this._runScraper(args, inputText);
-    return result;
+  async healthCheck() {
+    const validation = await this.validateBinary();
+    return validation.valid
+      ? { healthy: true, usable: true, enabled: true, status: 'ok', version: validation.version, binaryPath: this.binaryPath }
+      : { healthy: false, usable: false, enabled: false, status: 'not_configured', error: validation.error,
+          message: 'Install the official native binary with scripts/install-google-maps-scraper.sh' };
   }
 
-  _buildArgs(queries, config = {}) {
-    const args = ['-json'];
-    
-    if (config.depth) args.push('-depth', String(config.depth));
-    if (config.concurrency) args.push('-c', String(config.concurrency));
+  _buildArgs(inputFile, outputFile, config = {}) {
+    const args = [
+      '-input', inputFile,
+      '-results', outputFile,
+      '-json',
+      '-depth', String(config.depth ?? 1),
+      '-c', String(config.concurrency ?? this.defaultConcurrency),
+      '-lang', String(config.lang || 'en'),
+      '-exit-on-inactivity', String(config.exitOnInactivity || '3m'),
+    ];
     if (config.emailExtraction) args.push('-email');
     if (config.extraReviews) args.push('-extra-reviews');
     if (config.fastMode) args.push('-fast-mode');
-    if (config.lang) args.push('-lang', config.lang);
-    if (config.geo) args.push('-geo', config.geo);
-    if (config.zoom) args.push('-zoom', String(config.zoom));
-    if (config.radius) args.push('-radius', String(config.radius));
-    if (config.fastMode) args.push('-fast-mode');
-    if (config.resume) args.push('-resume');
-    if (config.gridBbox) args.push('-grid-bbox', config.gridBbox);
-    if (config.gridCell) args.push('-grid-cell', String(config.gridCell));
-    if (config.gridStrict) args.push('-grid-strict');
-    if (config.exitOnInactivity) args.push('-exit-on-inactivity', config.exitOnInactivity);
-    if (config.pagesPerBrowser) args.push('-pages-per-browser', String(config.pagesPerBrowser));
-    if (config.browserPoolSize) args.push('-browser-pool-size', String(config.browserPoolSize));
-
-    if (!config.concurrency) {
-      args.push('-c', String(this.defaultConcurrency));
-    }
-    if (!config.depth) {
-      args.push('-depth', '1');
-    }
-    if (!config.lang) {
-      args.push('-lang', 'en');
-    }
-    if (!config.zoom) {
-      args.push('-zoom', '15');
-    }
-    if (!config.radius) {
-      args.push('-radius', '10000');
-    }
-
-    return ['-json', '-input', '/dev/stdin', ...args];
+    if (config.geo) args.push('-geo', String(config.geo));
+    if (config.zoom != null) args.push('-zoom', String(config.zoom));
+    if (config.radius != null) args.push('-radius', String(config.radius));
+    return args;
   }
 
-  async getJob(jobId) {
-    throw new Error('Local execution does not support remote job polling. Use waitForCompletion instead.');
-  }
+  async submitJob({ queries, config = {} }) {
+    if (!Array.isArray(queries) || !queries.length) throw new Error('At least one Google Maps query is required');
+    if (!this.isAvailable()) {
+      throw new Error('Google Maps Scraper binary not found. Run scripts/install-google-maps-scraper.sh or set GOOGLE_MAPS_SCRAPER_BIN.');
+    }
 
-  async getResults(jobId) {
-    throw new Error('Local execution does not support remote job polling. Use waitForCompletion instead.');
-  }
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'webloom-gmaps-'));
+    const inputFile = path.join(dir, 'queries.txt');
+    const outputFile = path.join(dir, 'results.jsonl');
+    await fs.promises.writeFile(inputFile, queries.map(String).join('\n') + '\n', 'utf8');
 
-  async cancelJob(jobId) {
-    throw new Error('Local execution does not support remote job cancellation. Use process termination.');
+    try {
+      const args = this._buildArgs(inputFile, outputFile, config);
+      const run = await this._run(args, {
+        timeoutMs: config.timeoutMs || this.timeoutMs,
+        onProgress: config.onProgress,
+      });
+      const output = await fs.promises.readFile(outputFile, 'utf8').catch(() => '');
+      const businesses = parseJsonLines(output);
+      const maxResults = Number(config.maxResults || this.defaultMaxResults);
+      const limited = Number.isFinite(maxResults) && maxResults > 0 ? businesses.slice(0, maxResults) : businesses;
+      return {
+        jobId: `local-${randomUUID()}`,
+        status: 'completed',
+        businesses: limited,
+        totalCount: limited.length,
+        stderr: run.stderr.slice(-2000),
+        source: 'gosom/google-maps-scraper',
+      };
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {});
+    }
   }
 
   async scrapeSingleBusiness(placeUrl, options = {}) {
     const result = await this.submitJob({
       queries: [placeUrl],
-      config: {
-        depth: 1,
-        concurrency: 1,
-        ...options,
-      },
+      config: { depth: 1, concurrency: 1, maxResults: 1, ...options },
     });
-    
-    return await this.waitForCompletion(result.jobId, {
-      pollIntervalMs: 3000,
-      maxWaitMs: this.timeoutMs,
-      onProgress: options.onProgress,
-    });
+    if (!result.businesses.length) {
+      throw new Error('Google Maps scraper completed but returned no business records for this place URL');
+    }
+    return result;
   }
 
   async scrapeMultiBusiness({ query, location, maxResults, depth, ...options }) {
     const searchQuery = location ? `${query} in ${location}` : query;
-    
-    const job = await this.submitJob({
+    return this.submitJob({
       queries: [searchQuery],
-      config: {
-        depth: depth || 1,
-        concurrency: this.defaultConcurrency,
-        fastMode: options.fastMode ?? false,
-        geo: options.geo || null,
-        zoom: options.zoom || 15,
-        radius: options.radius || 10000,
-        ...options,
-      },
-    });
-    
-    return await this.waitForCompletion(job.jobId, {
-      pollIntervalMs: 5000,
-      maxWaitMs: this.timeoutMs,
-      onProgress: options.onProgress,
+      config: { depth: depth || 1, maxResults: maxResults || this.defaultMaxResults, ...options },
     });
   }
 
-  async _runScraper(args, inputText) {
-    return new Promise((resolve, reject) => {
-      const child = spawn(this.binaryPath, args, {
-        stdio: ['pipe', 'pipe', 'pipe'],
-        env: { ...process.env, HOME: process.env.HOME },
-      });
-
-      let stdout = '';
-      let stderr = '';
-
-      child.stdout.on('data', (data) => { stdout += data.toString(); });
-      child.stderr.on('data', (data) => { stderr += data.toString(); });
-
-      child.on('error', (error) => {
-        reject(new Error(`Failed to spawn scraper: ${error.message}`));
-      });
-
-      child.on('close', (code) => {
-        if (code === 0) {
-          try {
-            const output = stdout.trim();
-            if (!output) {
-              return resolve({ jobId: 'local', status: 'completed', businesses: [] });
-            }
-            
-            const lines = stdout.trim().split('\n').filter(Boolean);
-            const businesses = [];
-            
-            for (const line of lines) {
-              try {
-                const parsed = JSON.parse(line);
-                // Filter out log lines (they have "level" field) and keep only business data (has "title" or "cid" or "longitude")
-                if (parsed && !parsed.level && (parsed.title || parsed.cid || parsed.longitude)) {
-                  businesses.push(parsed);
-                }
-              } catch (e) {
-              }
-            }
-            
-            resolve({
-              jobId: 'local-' + Date.now(),
-              status: 'completed',
-              businesses,
-              totalCount: businesses.length,
-            });
-          } catch (error) {
-            reject(new Error(`Failed to parse scraper output: ${error.message}`));
-          }
-        } else {
-          const errorMsg = stderr || `Process exited with code ${code}`;
-          reject(new Error(`Scraper failed: ${errorMsg}`));
-        }
-      });
-
-      if (inputText) {
-        child.stdin.write(inputText);
-        child.stdin.end();
-      }
-    });
+  async waitForCompletion(jobId) {
+    return { jobId, status: 'completed', businesses: [], totalCount: 0 };
   }
 
-  async waitForCompletion(jobId, options = {}) {
-    return { jobId, status: 'completed', businesses: [] };
+  async getJob() {
+    throw new Error('Local CLI execution does not expose remote jobs');
   }
 
-  async healthCheck() {
-    try {
-      if (!this.isAvailable()) {
-        return {
-          healthy: false,
-          status: 'not_configured',
-          enabled: false,
-          message: 'Binary not found. Set GOOGLE_MAPS_SCRAPER_BIN or install from https://github.com/gosom/google-maps-scraper/releases',
-        };
-      }
-
-      const validation = await this.validateBinary();
-      if (!validation.valid) {
-        return {
-          healthy: false,
-          status: 'invalid_binary',
-          error: validation.error,
-        };
-      }
-
-      try {
-        const result = await this._runCommand(['--version']);
-        return {
-          healthy: true,
-          status: 'ok',
-          version: validation.version,
-          reachable: true,
-          authenticated: true,
-          usable: true,
-          detail: 'ok',
-          latencyMs: 0,
-        };
-      } catch (error) {
-        return {
-          healthy: false,
-          status: 'error',
-          error: error.message,
-        };
-      }
-    } catch (error) {
-      return {
-        healthy: false,
-        status: 'error',
-        error: error.message,
-      };
-    }
+  async getResults() {
+    throw new Error('Local CLI execution returns results directly from submitJob');
   }
 
-  getBinaryPath() {
-    return this.binaryPath;
+  async cancelJob() {
+    for (const child of this.activeProcesses) child.kill('SIGTERM');
+    return { status: 'cancelled' };
   }
 
-  isAvailable() {
-    return BINARY_AVAILABLE && this.binaryPath !== null;
+  destroy() {
+    for (const child of this.activeProcesses) child.kill('SIGTERM');
+    this.activeProcesses.clear();
   }
 
-  async validateBinary() {
-    if (!this.isAvailable()) {
-      return { valid: false, error: 'Binary not found' };
-    }
-    
-    try {
-      const result = await this._runCommand(['--version']);
-      return {
-        valid: true,
-        version: result.stdout.trim(),
-      };
-    } catch (error) {
-      return { valid: false, error: error.message };
-    }
-  }
-
-  async _runCommand(args, input = null) {
-    return new Promise((resolve, reject) => {
-      const child = spawn(this.binaryPath, args, {
-        stdio: ['pipe', 'pipe', 'pipe'],
-        env: { ...process.env, HOME: process.env.HOME },
-      });
-
-      let stdout = '';
-      let stderr = '';
-
-      child.stdout.on('data', (data) => { stdout += data.toString(); });
-      child.stderr.on('data', (data) => { stderr += data.toString(); });
-
-      child.on('error', (error) => reject(new Error(`Failed to spawn: ${error.message}`)));
-      child.on('close', (code) => {
-        if (code === 0) {
-          resolve({ stdout: stdout.trim(), stderr: stderr.trim(), code });
-        } else {
-          reject(new Error(`Binary exited with code ${code}: ${stderr}`));
-        }
-      });
-
-      if (input) {
-        child.stdin.write(input);
-        child.stdin.end();
-      }
-    });
-  }
-
-  async runScraper(args, inputText) {
-    return new Promise((resolve, reject) => {
-      const child = spawn(this.binaryPath, args, {
-        stdio: ['pipe', 'pipe', 'pipe'],
-        env: { ...process.env, HOME: process.env.HOME },
-      });
-
-      let stdout = '';
-      let stderr = '';
-
-      child.stdout.on('data', (data) => { stdout += data.toString(); });
-      child.stderr.on('data', (data) => { stderr += data.toString(); });
-
-      child.on('error', (error) => {
-        reject(new Error(`Failed to spawn scraper: ${error.message}`));
-      });
-
-      child.on('close', (code) => {
-        if (code === 0) {
-          try {
-            const output = stdout.trim();
-            if (!output) {
-              return resolve({ businesses: [], totalCount: 0 });
-            }
-            
-            const lines = stdout.trim().split('\n').filter(Boolean);
-            const businesses = [];
-            
-            for (const line of lines) {
-              try {
-                const parsed = JSON.parse(line);
-                businesses.push(parsed);
-              } catch (e) {
-              }
-            }
-            
-            resolve({
-              businesses,
-              totalCount: businesses.length,
-            });
-          } catch (error) {
-            reject(new Error(`Failed to parse scraper output: ${error.message}`));
-          }
-        } else {
-          const errorMsg = stderr || `Process exited with code ${code}`;
-          reject(new Error(`Scraper failed: ${errorMsg}`));
-        }
-      });
-
-      if (inputText) {
-        child.stdin.write(inputText);
-        child.stdin.end();
-      }
-    });
-  }
-
-  async _runCommand(args) {
+  async _run(args, { timeoutMs = this.timeoutMs, onProgress } = {}) {
     return new Promise((resolve, reject) => {
       const child = spawn(this.binaryPath, args, {
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, HOME: process.env.HOME },
+        env: { ...process.env, DISABLE_TELEMETRY: process.env.DISABLE_TELEMETRY || '1' },
       });
-
+      this.activeProcesses.add(child);
       let stdout = '';
       let stderr = '';
-
-      child.stdout.on('data', (data) => { stdout += data.toString(); });
-      child.stderr.on('data', (data) => { stderr += data.toString(); });
-
-      child.on('error', (error) => reject(new Error(`Failed to spawn: ${error.message}`)));
-      child.on('close', (code) => {
-        if (code === 0) {
-          resolve({ stdout: stdout.trim(), stderr: stderr.trim(), code });
-        } else {
-          reject(new Error(`Binary exited with code ${code}: ${stderr}`));
-        }
+      let settled = false;
+      const finish = (error, result) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.activeProcesses.delete(child);
+        error ? reject(error) : resolve(result);
+      };
+      const timer = setTimeout(() => {
+        child.kill('SIGTERM');
+        setTimeout(() => { if (!child.killed) child.kill('SIGKILL'); }, 1500).unref?.();
+        finish(new Error(`Google Maps scraper timed out after ${timeoutMs}ms`));
+      }, timeoutMs);
+      child.stdout.on('data', chunk => { stdout += chunk.toString(); });
+      child.stderr.on('data', chunk => {
+        const value = chunk.toString();
+        stderr += value;
+        if (onProgress) onProgress({ status: 'scraping', message: value.trim() });
+      });
+      child.once('error', error => finish(new Error(`Could not start Google Maps scraper: ${error.message}`)));
+      child.once('close', code => {
+        if (code === 0) finish(null, { stdout, stderr, code });
+        else finish(new Error(`Google Maps scraper exited with code ${code}: ${stderr.slice(-3000)}`));
       });
     });
   }
