@@ -88,8 +88,8 @@ class BusinessProfile {
     // address, regardless of which upstream extractor supplied it.
     if (path === 'location.full_address' || path === 'identity.address') {
       if (typeof value !== 'string') return false;
-      const address = value.replace(/\\s+/g, ' ').trim();
-      const contaminated = /https?:\\/\\/|google maps url|markdown content|final url:|click to remove|drag to change|nearby restaurants|\\b(search|close|directions|save|send to phone|get app|see photos)\\b/i.test(address);
+      const address = value.replace(/\s+/g, ' ').trim();
+      const contaminated = /https?:\/\/|google maps url|markdown content|final url:|click to remove|drag to change|nearby restaurants|\b(search|close|directions|save|send to phone|get app|see photos)\b/i.test(address);
       if (address.length < 5 || address.length > 220 || contaminated) {
         console.warn('[BusinessProfile] Rejected contaminated address candidate', {
           field: path,
