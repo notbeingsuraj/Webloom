@@ -55,8 +55,10 @@ class BrandStrategyService {
           model: 'reasoning',
           schema: true,
           temperature: 0.2,
-          maxTokens: attempt === 1 ? 5200 : 4200,
-          totalBudgetMs: attempt === 1 ? 90000 : 60000,
+          maxTokens: attempt === 1 ? 2600 : 1800,
+          // Keep brand strategy bounded: extraction and deterministic review analytics
+          // must remain usable even when the NVIDIA reasoning endpoint is slow.
+          totalBudgetMs: attempt === 1 ? 30000 : 20000,
           systemPrompt,
         });
 
