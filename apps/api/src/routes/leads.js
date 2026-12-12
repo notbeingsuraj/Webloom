@@ -72,6 +72,13 @@ await ensureLeadStore();
 router.post('/', async (req, res, next) => {
   const requestStartTime = Date.now();
   const requestStartIso = new Date(requestStartTime).toISOString();
+  const phaseTimings = {};
+  let phaseStartedAt = requestStartTime;
+  const markPhase = (name) => {
+    const now = Date.now();
+    phaseTimings[name] = now - phaseStartedAt;
+    phaseStartedAt = now;
+  };
   try {
     const { googleMapsUrl, leadName, internalNotes, customInstructions, forceRefresh } = req.body;
     
@@ -109,11 +116,13 @@ router.post('/', async (req, res, next) => {
       });
       extractedData = result.intelligence;
       extractionTrace = result.provider || null;
+      markPhase('research');
     } catch (extractError) {
       // Fall back to the direct extractor so the route still attempts a result
       // when the orchestrated path throws (it should not, but be resilient).
       console.error('[leads] Orchestrated extraction failed, falling back:', extractError?.message || String(extractError));
       extractedData = await BusinessDataExtractor.extractFromGoogleMapsUrl(googleMapsUrl, { forceRefresh });
+      markPhase('research_fallback');
     }
 
     // Provider chain returned nothing usable → surface a structured
@@ -174,6 +183,7 @@ router.post('/', async (req, res, next) => {
     const businessData = extractedData.source?.providers
       ? extractedData
       : await BusinessResearchService.extractBusinessIntelligence(extractedData);
+    markPhase('profile_projection');
 
     // Ensure every acquisition path receives the same deterministic review analysis.
     if (!businessData.reviewIntelligence) {
@@ -194,7 +204,14 @@ router.post('/', async (req, res, next) => {
     let brandStrategyError = null;
     try {
       brandDNA = await BrandStrategyService.generateBrandDNA(businessData);
-      brandStrategyStatus = 'ok';
+      markPhase('brand_dna');
+      brandStrategyStatus = brandDNA?.metadata?.mode === 'deterministic_fallback' ? 'degraded' : 'ok';
+      if (brandStrategyStatus === 'degraded') {
+        brandStrategyError = {
+          category: 'AI_FALLBACK',
+          message: brandDNA.metadata.fallbackReason || 'NVIDIA AI unavailable; deterministic Business DNA baseline returned.',
+        };
+      }
     } catch (brandError) {
       const safeMsg = String(brandError?.safeMessage || brandError?.message || 'Business DNA generation failed').slice(0, 240);
       brandStrategyError = {
@@ -217,7 +234,9 @@ router.post('/', async (req, res, next) => {
     let auditStatus = 'ok';
     try {
       audit = await DigitalAuditService.auditDigitalPresence(businessData);
+      markPhase('digital_audit');
     } catch (auditError) {
+      markPhase('digital_audit');
       const safeMsg = auditError?.safeMessage || auditError?.message || 'unknown';
       console.error('[leads] Digital audit failed (non-fatal, extraction preserved):', safeMsg);
       auditStatus = 'failed';
@@ -338,6 +357,7 @@ router.post('/', async (req, res, next) => {
 
     leadCache.set(leadId, lead);
     await persistLead(lead);
+    markPhase('persistence');
 
     const elapsedMs = Date.now() - requestStartTime;
     console.log('[leads] analysis complete', {
@@ -348,6 +368,7 @@ router.post('/', async (req, res, next) => {
       responseStatus: 201,
       elapsedMs,
       elapsed: `${(elapsedMs / 1000).toFixed(1)}s`,
+      phaseTimingsMs: phaseTimings,
       leadId,
       payloadShape: {
         keys: Object.keys(lead),

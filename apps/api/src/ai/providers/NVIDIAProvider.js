@@ -9,7 +9,7 @@ import { OpenAICompatibleProvider } from '../../services/ai/providers/OpenAIComp
 import { AIError, AI_ERROR_CATEGORY } from '../../services/ai/AIError.js';
 
 export class NVIDIAProvider extends OpenAICompatibleProvider {
-  constructor({ model = null, timeoutMs = null, apiKey = null, baseUrl = null, reasoningModel = null } = {}) {
+  constructor({ model = null, timeoutMs = null, apiKey = null, baseUrl = null, reasoningModel = null, operationModels = {} } = {}) {
     super({
       name: 'nvidia',
       config: {
@@ -20,7 +20,8 @@ export class NVIDIAProvider extends OpenAICompatibleProvider {
         timeoutMs: timeoutMs ?? 90000,
         requiresApiKey: true,
         operationModels: {
-          reasoning: reasoningModel ?? 'nvidia/nemotron-3-ultra-550b-a55b',
+          ...operationModels,
+          reasoning: operationModels.reasoning ?? reasoningModel ?? 'nvidia/nemotron-3-ultra-550b-a55b',
         },
       },
       defaultTimeoutMs: timeoutMs ?? 90000,
@@ -70,12 +71,11 @@ export class NVIDIAProvider extends OpenAICompatibleProvider {
   }
 
   getModel(operation) {
-    // Nemotron 3 Ultra for reasoning tasks
-    if (operation === 'brand' || operation === 'audit' || operation === 'reasoning') {
-      return this.config.model || 'nvidia/nemotron-3-ultra-550b-a55b';
-    }
-    // Default
-    return this.config.model || 'nvidia/nemotron-3-ultra-550b-a55b';
+    // Honour task-specific NVIDIA models so low-latency business analysis does
+    // not inherit the much larger general-purpose reasoning model.
+    return this.config.operationModels?.[operation]
+      || this.config.model
+      || 'nvidia/nemotron-3-ultra-550b-a55b';
   }
 
   /**
@@ -144,7 +144,11 @@ export class NVIDIAProvider extends OpenAICompatibleProvider {
    */
   buildBody(options) {
     const body = super.buildBody(options);
-    if ((options.model ?? this.getModel('default')).includes('nemotron')) {
+    const model = options.model ?? this.getModel('default');
+    if (model.includes('nemotron-3.5-lightning')) {
+      // Keep internal reasoning bounded on the fast business-analysis model.
+      body.reasoning_budget = 1024;
+    } else if (model.includes('nemotron')) {
       body.reasoning_effort = 'none';
     }
     return body;
@@ -155,13 +159,16 @@ export class NVIDIAProvider extends OpenAICompatibleProvider {
    * Override complete to handle response_format gracefully.
    */
   async complete(options) {
-    // NVIDIA Nemotron doesn't support response_format
-    // Remove responseFormat for Nemotron models
-    const isNemotron = (options.model ?? this.getModel('default')).includes('nemotron');
+    // Older Nemotron endpoints do not accept response_format. The current
+    // Nemotron 3.5 Lightning endpoint supports structured output, so preserve
+    // the JSON contract for the business-analysis operations routed to it.
+    const model = options.model ?? this.getModel('default');
+    const supportsStructuredOutput = model.includes('nemotron-3.5-lightning')
+      || model.includes('nemotron-3.5-bolt');
 
-    if (isNemotron && options.responseFormat) {
+    if (model.includes('nemotron') && !supportsStructuredOutput && options.responseFormat) {
       if (options.debug) {
-        console.warn('[NVIDIAProvider] Nemotron does not support response_format; removing');
+        console.warn('[NVIDIAProvider] This Nemotron endpoint does not support response_format; removing');
       }
       options = { ...options, responseFormat: null };
     }

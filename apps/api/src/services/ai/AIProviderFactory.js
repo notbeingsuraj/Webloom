@@ -67,6 +67,7 @@ export function createProvider(name, providerConfig, defaultTimeoutMs, probeMaxT
     apiKey: providerConfig.apiKey,
     baseUrl: providerConfig.baseUrl,
     reasoningModel: providerConfig.operationModels?.reasoning,
+    operationModels: providerConfig.operationModels || {},
   });
 }
 
