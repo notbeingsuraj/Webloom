@@ -30,6 +30,9 @@ class BrandStrategyService {
         schema: true,
         temperature: 0.7,
         maxTokens: 6000,
+        // Keep a failed single-provider brand request from holding the full
+        // lead-analysis request open for the global 90-second AI budget.
+        totalBudgetMs: 35000,
         systemPrompt: `You are a senior brand strategist and local-business growth consultant. Analyze the supplied business information. Your objective is to determine the commercial and branding DNA of the business. Return strict JSON following the structure with fields: businessIdentity, audience, customerIntent, painPoints, purchaseTriggers, services, competitiveAdvantages, trustSignals, brandPersonality, toneOfVoice, visualDirection, positioning, websiteObjectives, conversionStrategy, strategicRecommendations, confidence. IMPORTANT: Return ONLY valid JSON. No markdown, no explanations, no extra text.`,
       });
 
@@ -63,6 +66,19 @@ class BrandStrategyService {
       console.error(
         `Brand strategy generation error [${category}]:`,
         error?.safeMessage || error?.message || 'unknown error',
+        JSON.stringify({
+          httpStatus: error?.httpStatus ?? null,
+          provider: error?.provider ?? 'nvidia',
+          model: error?.model ?? null,
+          attempts: Array.isArray(error?.attempts)
+            ? error.attempts.map((attempt) => ({
+                category: attempt.error ?? attempt.category ?? 'UNKNOWN',
+                httpStatus: attempt.httpStatus ?? null,
+                latencyMs: attempt.latencyMs ?? null,
+                message: attempt.safeMessage ?? null,
+              }))
+            : [],
+        }),
       );
 
       await AIService.logAICall({
