@@ -324,7 +324,7 @@ class BusinessDataExtractor {
           'Sec-Fetch-User': '?1',
           'Upgrade-Insecure-Requests': '1',
         },
-        timeout: 15000,
+        timeout: 5000,
         validateStatus: (status) => status < 500,
       });
 
@@ -852,7 +852,7 @@ Rules:
         schema,
         temperature: 0.1,
         maxTokens: 3500,
-        totalBudgetMs: 12000,
+        totalBudgetMs: 6000,
         systemPrompt: `You are a business information extractor. Analyze the following data retrieved from a Google Maps page and extract structured business information. Return ONLY valid JSON matching the exact schema provided. No markdown, no explanations, no extra text.`,
       });
 

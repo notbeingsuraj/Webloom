@@ -42,10 +42,10 @@ class BrandStrategyService {
     let generationError = null;
     let generationAttempts = 0;
 
-    // A single bounded repair attempt is useful for model output/shape failures.
-    // Provider/auth/quota failures are not retried here; repeating those requests
-    // cannot repair an unavailable NVIDIA endpoint or an exhausted account.
-    for (let attempt = 1; attempt <= 2; attempt += 1) {
+    // Use one bounded generation attempt. A second full model call after a schema
+    // failure doubles latency and still cannot guarantee valid output. Invalid
+    // or unavailable model output falls back to the evidence-constrained baseline.
+    for (let attempt = 1; attempt <= 1; attempt += 1) {
       generationAttempts = attempt;
       try {
         const raw = await AIService.generate({
@@ -55,10 +55,10 @@ class BrandStrategyService {
           model: 'reasoning',
           schema: true,
           temperature: 0.2,
-          maxTokens: attempt === 1 ? 2600 : 1800,
+          maxTokens: 1800,
           // Keep brand strategy bounded: extraction and deterministic review analytics
           // must remain usable even when the NVIDIA reasoning endpoint is slow.
-          totalBudgetMs: attempt === 1 ? 18000 : 12000,
+          totalBudgetMs: 8000,
           systemPrompt,
         });
 
