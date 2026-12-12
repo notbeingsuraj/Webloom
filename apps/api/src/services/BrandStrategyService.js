@@ -27,6 +27,9 @@ class BrandStrategyService {
       'Use only supplied facts for business identity and verified trust signals.',
       'Clearly distinguish evidence from strategic inference.',
       'Do not invent certifications, awards, years in business, services, prices, or competitive claims.',
+      'Only return trust signals that appear in evidence.verifiedTrustSignals; otherwise return an empty array.',
+      'Only mark a competitive advantage verified when its evidence is explicitly present in evidence.facts.',
+      'Only list services.core when they appear in business.services; put unverified ideas under services.suggested.',
       'If evidence is unavailable, use null or an empty array.',
       'Keep every section concise. Prefer 1-3 useful items over long generic lists.',
       'Required fields: businessIdentity, audience.primary.segment, customerIntent, painPoints,',
@@ -57,7 +60,7 @@ class BrandStrategyService {
           systemPrompt,
         });
 
-        brandStrategy = normalizeBrandStrategy(raw, canonical);
+        brandStrategy = normalizeBrandStrategy(raw, canonical, context);
         this.validateBrandStrategy(brandStrategy);
         generationError = null;
         break;
