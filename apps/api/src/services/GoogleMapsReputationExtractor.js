@@ -423,7 +423,8 @@ export async function extractReputationWithAI({ evidenceText = null, sourceUrl =
       model: 'reasoning',
       schema: REPUTATION_SCHEMA,
       temperature: 0,
-      maxTokens: 3000,
+      maxTokens: 1800,
+      totalBudgetMs: 8000,
       systemPrompt:
         'You extract business reputation data ONLY when the evidence explicitly contains ratings and reviews. ' +
         'Never invent, estimate, or calculate values. Use exact evidence snippets. Return strict JSON only.',
