@@ -1462,7 +1462,8 @@ class BusinessResearchService {
           additionalProperties: false,
         },
         temperature: 0,
-        maxTokens: 300,
+        maxTokens: 250,
+        totalBudgetMs: 8000,
         systemPrompt: 'You return JSON only. You never invent domain names. Returning an empty array is correct and preferred over guessing.',
       });
 
@@ -1573,7 +1574,8 @@ class BusinessResearchService {
         model: 'reasoning',
         schema: buildEnrichmentSchema(),
         temperature: 0.2,
-        maxTokens: 3000,
+        maxTokens: 2200,
+        totalBudgetMs: 12000,
         systemPrompt: 'You enrich business profiles from verified structured facts. You return JSON only. You never fabricate contact details, addresses, or URLs — an honest null is always preferred over an invented value.',
       });
 
