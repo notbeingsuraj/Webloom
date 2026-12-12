@@ -77,7 +77,13 @@ export function analyzeReviews(reviews = [], options = {}) {
   // Deduplicate before calculating rates or sentiment so duplicated records cannot inflate results.
   const seenReviewKeys = new Set();
   const safeReviews = rawReviews.filter((review) => {
-    const key = [review?.author || review?.user || '', review?.rating ?? '', review?.date ?? review?.timestamp ?? '', review?.text || review?.content || '']
+    const author = review?.author || review?.user || '';
+    const date = review?.date ?? review?.timestamp ?? '';
+    const text = review?.text || review?.content || '';
+    // If the scraper provides no identifying metadata, retain the observation:
+    // identical star-only records cannot safely be assumed to be duplicates.
+    if (!author && !date && !text) return true;
+    const key = [author, review?.rating ?? '', date, text]
       .map((part) => String(part).trim().toLowerCase()).join('|');
     if (seenReviewKeys.has(key)) return false;
     seenReviewKeys.add(key);
