@@ -111,7 +111,7 @@ router.get('/predictions/:businessId/trajectory', async (req, res, next) => {
       note: 'Collect at least three timestamped review-count observations before interpreting direction.'
     } });
     const firstAt = new Date(usable[0].capturedAt).getTime();
-    const points = usable.map((item) => ({ day: (new Date(item.capturedAt).getTime() - firstAt) / 86400000, count: Number(item.reviewCount), rating: Number.isFinite(Number(item.rating)) ? Number(item.rating) : null }));
+    const points = usable.map((item) => ({ day: (new Date(item.capturedAt).getTime() - firstAt) / 86400000, count: Number(item.reviewCount), rating: item.rating !== null && item.rating !== undefined && Number.isFinite(Number(item.rating)) ? Number(item.rating) : null }));
     const meanX = points.reduce((sum, item) => sum + item.day, 0) / points.length;
     const meanY = points.reduce((sum, item) => sum + item.count, 0) / points.length;
     const denominator = points.reduce((sum, item) => sum + (item.day - meanX) ** 2, 0);
