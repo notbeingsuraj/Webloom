@@ -5,10 +5,10 @@ import Button from '../components/ui/Button';
 import usePageMetadata from '../hooks/usePageMetadata';
 
 const REPORT_TYPES = [
-  { type: 'overview', label: 'Overview' },
+  { type: 'overview', label: 'Intelligence overview' },
   { type: 'market', label: 'Market' },
   { type: 'trends', label: 'Trends' },
-  { type: 'opportunities', label: 'Opportunities' },
+  { type: 'opportunities', label: 'Growth opportunities' },
   { type: 'sentiment', label: 'Sentiment' },
   { type: 'competitors', label: 'Competitors' },
   { type: 'business-audits', label: 'Business Audits' }
