@@ -420,7 +420,7 @@ export async function extractReputationWithAI({ evidenceText = null, sourceUrl =
   try {
     result = await AIService.generate({
       prompt,
-      model: 'reasoning',
+      model: 'extraction',
       schema: REPUTATION_SCHEMA,
       temperature: 0,
       maxTokens: 1800,
