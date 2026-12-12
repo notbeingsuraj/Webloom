@@ -14,11 +14,14 @@ function privateV4(ip) {
   const [a,b] = p;
   return a===0 || a===10 || a===127 || a>=224 || (a===100&&b>=64&&b<=127) || (a===169&&b===254)
     || (a===172&&b>=16&&b<=31) || (a===192&&b===168) || (a===192&&b===0)
-    || (a===198&&(b===18||b===19)) || (a===203&&b===0);
+    || (a===198&&(b===18||b===19||b===51)) || (a===192&&b===88&&p[2]===99) || (a===203&&b===0);
 }
 function privateV6(ip) {
   const v=ip.toLowerCase().split('%')[0];
-  if(v==='::'||v==='::1'||/^(fc|fd|fe[89ab])/.test(v)||v.startsWith('2001:db8:')) return true;
+  if(v==='::'||v==='::1'||/^(fc|fd|fe[89ab]|ff)/.test(v)||v.startsWith('2001:db8:')) return true;
+  const first=parseInt(v.split(':')[0]||'0',16);
+  if(!Number.isFinite(first)||first<0x2000||first>0x3fff) return true;
+  if(v.startsWith('2001:')&&parseInt(v.split(':')[1]||'0',16)<0x0200) return true;
   const mapped=v.match(/::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
   return mapped ? privateV4(mapped[1]) : false;
 }
