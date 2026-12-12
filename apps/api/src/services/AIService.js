@@ -286,14 +286,14 @@ class AIService {
           // field" far from the cause. Stop it here, where the reason is known.
           if (response.finishReason === 'length') {
             throw new AIError({
-              category: AI_ERROR_CATEGORY.QUOTA_EXHAUSTED,
+              category: AI_ERROR_CATEGORY.INVALID_RESPONSE,
               provider: provider.name,
               model: response.model || targetModel,
               httpStatus: null,
               message:
                 `${provider.label} truncated the response at ${effectiveMaxTokens} tokens `
-                + '(finish_reason=length) before completing it. Raise the max_tokens budget '
-                + 'for this operation or use a provider with more headroom.',
+                + '(finish_reason=length) before completing structured output. Reduce the input '
+                + 'context or request a shorter response and retry.',
               latencyMs: response.latencyMs,
             });
           }
