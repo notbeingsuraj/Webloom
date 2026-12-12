@@ -657,13 +657,20 @@ export default function LeadDetail() {
                 </button>
               </div>
 
-              {generateDNAMutation.isError ? (
+              {generateDNAMutation.isError || lead?.analysis?.brandStrategyStatus === 'failed' ? (
                 <div className="mt-5 rounded-xl border border-destructive/25 bg-destructive/10 p-4 text-sm leading-6">
                   <p className="flex items-center gap-2 font-medium text-destructive">
                     <AlertCircle className="h-4 w-4" />
-                    Refresh failed
+                    Business DNA generation failed
                   </p>
-                  <p className="mt-1 text-xs text-destructive/80">The analysis could not be regenerated. Check the API and try again.</p>
+                  <p className="mt-1 text-xs text-destructive/80">
+                    {lead?.analysis?.brandStrategyError?.message || 'The analysis could not be regenerated. Check the API and NVIDIA model availability, then retry.'}
+                  </p>
+                  {lead?.analysis?.brandStrategyError?.category && (
+                    <p className="mt-2 text-[11px] font-medium uppercase tracking-wide text-destructive/70">
+                      {lead.analysis.brandStrategyError.category}
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div className="mt-5 rounded-2xl border border-ai/25 bg-gradient-to-br from-ai/10 to-creative/5 p-4 text-sm leading-6 text-foreground shadow-glow-violet">
