@@ -1616,6 +1616,7 @@ class BusinessResearchService {
         temperature: 0.2,
         maxTokens: 2200,
         totalBudgetMs: 90000,
+        attemptTimeoutMs: 6000,
         systemPrompt: 'You enrich business profiles from verified structured facts. You return JSON only. You never fabricate contact details, addresses, or URLs — an honest null is always preferred over an invented value.',
       });
 
