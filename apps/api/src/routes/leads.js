@@ -189,7 +189,7 @@ router.post('/', async (req, res, next) => {
     } catch (brandError) {
       const safeMsg = String(brandError?.safeMessage || brandError?.message || 'Business DNA generation failed').slice(0, 240);
       brandStrategyError = {
-        category: brandError?.category || brandError?.attempts?.at?.(-1)?.error || 'GENERATION_FAILED',
+        category: brandError?.attempts?.at?.(-1)?.error || brandError?.category || 'GENERATION_FAILED',
         message: safeMsg,
       };
       console.error('[leads] Brand DNA generation failed (extraction preserved):', brandStrategyError);
@@ -577,7 +577,7 @@ router.post('/:id/brand-dna', async (req, res, next) => {
     } catch (brandError) {
       const safeMsg = String(brandError?.safeMessage || brandError?.message || 'Business DNA generation failed').slice(0, 240);
       brandStrategyError = {
-        category: brandError?.category || brandError?.attempts?.at?.(-1)?.error || 'GENERATION_FAILED',
+        category: brandError?.attempts?.at?.(-1)?.error || brandError?.category || 'GENERATION_FAILED',
         message: safeMsg,
       };
       console.error('[leads] Refresh: brand DNA regeneration failed:', brandStrategyError);
