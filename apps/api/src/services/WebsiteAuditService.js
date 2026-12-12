@@ -272,6 +272,43 @@ export async function crawlWebsite(input, options = {}) {
   };
   await localStore.initialize();
   const key = stableSiteKey(origin);
+  const history = await localStore.listJSON('website-audits/' + key);
+  const previous = history.sort((a,b)=>String(b.auditedAt).localeCompare(String(a.auditedAt)))[0] || null;
+  if (previous) {
+    const priorPages = new Map((previous.pages || []).map(page => [page.url, page]));
+    const currentPages = new Map(pages.map(page => [page.url, page]));
+    const pageChanges = [];
+    const findingRegressions = [];
+    for (const [url, page] of currentPages) {
+      const prior = priorPages.get(url);
+      if (!prior) { pageChanges.push({ url, change: 'added' }); continue; }
+      if (Number.isFinite(page.score) && Number.isFinite(prior.score)) {
+        const delta = page.score - prior.score;
+        if (delta !== 0) pageChanges.push({ url, change: 'score_changed', previousScore: prior.score, currentScore: page.score, delta });
+      }
+      const oldFindings = new Map((prior.findings || []).map(item => [item.id, item.status]));
+      for (const item of page.findings || []) {
+        if (oldFindings.get(item.id) === 'pass' && item.status !== 'pass') {
+          findingRegressions.push({ url, findingId: item.id, previousStatus: 'pass', currentStatus: item.status });
+        }
+      }
+    }
+    for (const url of priorPages.keys()) if (!currentPages.has(url)) pageChanges.push({ url, change: 'removed' });
+    const priorBroken = new Set((previous.brokenLinks || []).map(item => item.url));
+    const currentBroken = new Set(brokenLinks.map(item => item.url));
+    snapshot.comparison = {
+      previousSnapshotId: previous.snapshotId,
+      previousAuditedAt: previous.auditedAt,
+      pageChanges,
+      findingRegressions,
+      newBrokenLinks: [...currentBroken].filter(url => !priorBroken.has(url)),
+      resolvedBrokenLinks: [...priorBroken].filter(url => !currentBroken.has(url)),
+      scoreRegressions: pageChanges.filter(item => item.change === 'score_changed' && item.delta <= -10),
+      disclaimer: 'Comparisons are between bounded crawl snapshots. Changes in site content, crawl coverage, transient responses or audit methodology can affect results.',
+    };
+  } else {
+    snapshot.comparison = { previousSnapshotId: null, status: 'NO_PREVIOUS_SNAPSHOT' };
+  }
   await localStore.writeJSON('website-audits/' + key + '/' + snapshot.snapshotId + '.json', snapshot);
   return snapshot;
 }

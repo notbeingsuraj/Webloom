@@ -28,6 +28,10 @@ test('bounded crawler follows only same-origin HTML links and persists snapshots
   assert.equal(snapshot.summary.pagesVisited,2);assert.equal(snapshot.summary.noindexPages,1);assert.equal(snapshot.pages.length,2);
   const history=await listWebsiteAuditHistory('https://example.com/',20,resolver);
   assert.equal(history[0].snapshotId,snapshot.snapshotId);
+  const second=await crawlWebsite('https://example.com/',{maxPages:5,resolver,fetcher:async(url)=>({finalUrl:url,statusCode:200,headers:{'content-type':'text/html'},body:'<html><head><title></title><meta name="robots" content="noindex"></head><body><a href="/about">About</a></body></html>'})});
+  assert.equal(second.comparison.previousSnapshotId,snapshot.snapshotId);
+  assert.ok(second.comparison.findingRegressions.some(item=>item.findingId==='title'));
+  assert.ok(second.comparison.findingRegressions.some(item=>item.findingId==='indexability'));
  } finally { localStore.root=original?path.resolve(original):path.resolve(process.cwd(),'data'); await fs.rm(root,{recursive:true,force:true}); }
 });
 test('crawler never follows a redirect outside the original site origin',async()=>{
