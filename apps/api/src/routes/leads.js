@@ -195,6 +195,12 @@ router.post('/', async (req, res, next) => {
     try {
       brandDNA = await BrandStrategyService.generateBrandDNA(businessData);
       brandStrategyStatus = brandDNA?.metadata?.mode === 'deterministic_fallback' ? 'degraded' : 'ok';
+      if (brandStrategyStatus === 'degraded') {
+        brandStrategyError = {
+          category: 'AI_FALLBACK',
+          message: brandDNA.metadata.fallbackReason || 'NVIDIA AI unavailable; deterministic Business DNA baseline returned.',
+        };
+      }
     } catch (brandError) {
       const safeMsg = String(brandError?.safeMessage || brandError?.message || 'Business DNA generation failed').slice(0, 240);
       brandStrategyError = {
