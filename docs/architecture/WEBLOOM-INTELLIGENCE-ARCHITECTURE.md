@@ -110,15 +110,19 @@ Fallback orchestration should continue after no_results and recoverable unavaila
 - [x] Distinguish unknown website status from verified absence in audit scoring.
 - [x] Expose score methodology, evidence factors, and evidence coverage.
 - [x] Add peer cohort sufficiency, medians, and percentile context.
-- [ ] Execute API test suite and repair any regressions.
+- [x] Execute API test suite in GitHub Actions; the 35-test baseline passed before the expanded crawler regression suite.
+- [ ] Add representative acquisition fixtures and entity-resolution false-positive tests.
 - [ ] Add representative acquisition fixtures and entity-resolution false-positive tests.
 
-### M1 — Deterministic website audit
-- [ ] Build an SSRF-safe fetch boundary with redirect and response limits.
-- [ ] Extract title, description, canonical URL, robots directives, headings, links, viewport, language, structured data, and contact affordances.
-- [ ] Add deterministic checks for broken internal links, metadata gaps, mobile viewport, HTTPS, and basic accessibility signals.
-- [ ] Keep performance lab metrics separate from heuristic estimates; integrate Lighthouse/PageSpeed only through supported interfaces.
-- [ ] Return evidence URL, selector or excerpt, severity, confidence, and remediation for every finding.
+### M1 — Deterministic website audit (partial implementation)
+- [x] Build an SSRF-safe fetch boundary with DNS validation/pinning, redirect revalidation, response-size and timeout limits.
+- [x] Extract title, description, canonical URL, robots directives, headings, links, viewport, language, structured data, and selected security headers.
+- [x] Add a bounded same-origin crawler (maximum 25 pages, depth 2, concurrency 3) and detect failed internal page fetches.
+- [x] Add static accessibility signals for form labels, button names, main landmark, heading hierarchy, and image alt attributes.
+- [x] Persist timestamped local audit snapshots and compare page scores, finding regressions, and broken-link changes.
+- [ ] Add robots.txt and sitemap.xml parsing, contact affordance extraction, and evidence selectors/excerpts.
+- [ ] Add browser-backed Lighthouse/PageSpeed lab metrics. Static HTML heuristics must not be presented as measured performance or WCAG conformance.
+- [ ] Add a browser-based axe/WCAG audit; current accessibility checks are source-level heuristics only.
 
 ### M2 — Comparable market and competitor intelligence
 - [ ] Normalize peer cohorts by category, geography, and business type.
