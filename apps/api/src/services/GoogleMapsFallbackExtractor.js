@@ -52,6 +52,40 @@ export const AI_ACCEPTANCE_THRESHOLD = 0.6;
 const VALID_PROVENANCES = new Set(['observed', 'derived', 'ai_generated']);
 
 /**
+ * Reject page dumps accidentally mapped into an address field by upstream
+ * extractors. A business address must be a concise location, not a serialized
+ * Google Maps page containing navigation, URLs, or markdown.
+ */
+export function isUsableAddress(raw) {
+  if (typeof raw !== 'string') return false;
+  const value = raw.replace(/\\s+/g, ' ').trim();
+  if (value.length < 5 || value.length > 240) return false;
+  if (/https?:\\/\\/|markdown content|google maps url|final url:|drag to change|nearby restaurants|directions|\\b(search|save|send to phone|get app|see photos)\\b/i.test(value)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Use structured location components when a provider's address field contains
+ * page text. Do not promote an incomplete guess to a full street address.
+ */
+function composeAddressFromComponents(location = {}) {
+  const parts = [
+    location.street,
+    location.suburb,
+    location.neighbourhood,
+    location.city,
+    location.state,
+    location.postal_code ?? location.postalCode,
+    location.country,
+  ].filter((part) => typeof part === 'string' && part.trim());
+  const unique = [...new Set(parts.map((part) => part.trim()))];
+  const composed = unique.join(', ');
+  return isUsableAddress(composed) ? composed : null;
+}
+
+/**
  * Validate a coordinates object strictly: numeric, lat ∈ [-90,90], lng ∈ [-180,180].
  * @param {*} value
  * @returns {{lat:number, lng:number}|null}
@@ -436,7 +470,10 @@ export function extractDeterministicFallback({
     const rec = providerRecord;
 
     // Address (full + components)
-    const providerAddress = rec.location?.full_address || rec.location?.address || null;
+    const rawProviderAddress = rec.location?.full_address || rec.location?.address || null;
+    const providerAddress = isUsableAddress(rawProviderAddress)
+      ? rawProviderAddress.trim()
+      : composeAddressFromComponents(rec.location);
     if (providerAddress && authoritative.address == null) {
       const conflict = detectConflicts(
         {
@@ -804,7 +841,7 @@ export async function extractWithAIFallback({ evidenceText = null, sourceUrl = n
     rawEvidence: result.address?.evidence ?? null,
     conf: result.address?.confidence ?? 0,
     status: result.address?.status ?? 'missing',
-    validate: (v) => (typeof v === 'string' && v.trim().length > 5 ? { ok: true, value: v.trim() } : { ok: false }),
+    validate: (v) => (isUsableAddress(v) ? { ok: true, value: v.trim() } : { ok: false }),
   });
 
   // Phone
