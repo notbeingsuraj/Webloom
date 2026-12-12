@@ -34,13 +34,13 @@
     --ring: 222 89% 55%;
     --radius: 1rem;
     /* Semantic intelligence palette */
-    --ai: 262 83% 60%;
+    --ai: 174 78% 38%;
     --ai-foreground: 0 0% 100%;
-    --opportunity: 27 95% 55%;
-    --opportunity-foreground: 0 0% 100%;
-    --verified: 158 62% 38%;
+    --opportunity: 36 92% 52%;
+    --opportunity-foreground: 0 0% 8%;
+    --verified: 148 62% 38%;
     --verified-foreground: 0 0% 100%;
-    --creative: 338 82% 62%;
+    --creative: 42 90% 52%;
     --creative-foreground: 0 0% 100%;
     --success: 152 62% 40%;
     --success-foreground: 0 0% 100%;
@@ -58,32 +58,32 @@
   }
 
   .dark {
-    --background: 226 28% 8%;
-    --foreground: 220 25% 96%;
-    --card: 226 24% 12%;
+    --background: 160 18% 5%;
+    --foreground: 150 12% 92%;
+    --card: 160 14% 8%;
     --card-foreground: 220 25% 96%;
     --popover: 226 24% 12%;
     --popover-foreground: 220 25% 96%;
-    --primary: 217 91% 62%;
+    --primary: 145 72% 48%;
     --primary-foreground: 226 30% 10%;
-    --secondary: 225 22% 16%;
-    --secondary-foreground: 220 25% 96%;
-    --muted: 225 22% 15%;
-    --muted-foreground: 223 12% 62%;
-    --accent: 225 22% 18%;
-    --accent-foreground: 220 25% 96%;
+    --secondary: 160 12% 12%;
+    --secondary-foreground: 150 12% 92%;
+    --muted: 160 10% 13%;
+    --muted-foreground: 155 8% 58%;
+    --accent: 160 16% 15%;
+    --accent-foreground: 150 12% 92%;
     --destructive: 0 70% 62%;
     --destructive-foreground: 210 40% 98%;
-    --border: 225 18% 20%;
-    --input: 225 18% 22%;
-    --ring: 217 91% 62%;
-    --ai: 262 80% 68%;
-    --ai-foreground: 0 0% 100%;
-    --opportunity: 27 92% 62%;
-    --opportunity-foreground: 0 0% 100%;
-    --verified: 158 55% 52%;
-    --verified-foreground: 0 0% 100%;
-    --creative: 336 78% 70%;
+    --border: 155 14% 19%;
+    --input: 155 14% 22%;
+    --ring: 145 72% 48%;
+    --ai: 174 78% 48%;
+    --ai-foreground: 226 30% 7%;
+    --opportunity: 38 92% 58%;
+    --opportunity-foreground: 226 30% 7%;
+    --verified: 148 62% 48%;
+    --verified-foreground: 226 30% 7%;
+    --creative: 42 90% 58%;
     --creative-foreground: 0 0% 100%;
     --success: 152 58% 52%;
     --success-foreground: 0 0% 100%;
@@ -93,10 +93,10 @@
     --shadow-card-hover: 0 2px 4px hsl(0 0% 0% / 0.35), 0 24px 48px -20px hsl(0 0% 0% / 0.65);
     --shadow-pop: 0 14px 38px -12px hsl(0 0% 0% / 0.7);
     --shadow-glow-blue: 0 10px 34px -10px hsl(217 91% 62% / 0.4);
-    --shadow-glow-violet: 0 10px 34px -10px hsl(262 80% 68% / 0.36);
+    --shadow-glow-violet: 0 10px 34px -10px hsl(174 78% 48% / 0.22);
     --shadow-glow-orange: 0 10px 34px -10px hsl(27 92% 62% / 0.36);
     --shadow-glow-green: 0 10px 34px -10px hsl(158 55% 52% / 0.34);
-    --shadow-glow-pink: 0 10px 34px -10px hsl(336 78% 70% / 0.34);
+    --shadow-glow-pink: 0 10px 34px -10px hsl(42 90% 58% / 0.22);
   }
 }
 
@@ -305,3 +305,51 @@
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Webloom operator-console visual system: graphite, signal green, cyan and amber. */
+.dark body {
+  background-color: hsl(var(--background));
+  background-image:
+    linear-gradient(hsl(150 35% 55% / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(150 35% 55% / 0.035) 1px, transparent 1px),
+    radial-gradient(900px 420px at 80% -10%, hsl(174 78% 48% / 0.07), transparent 62%);
+  background-size: 32px 32px, 32px 32px, auto;
+}
+.dark .wl-card {
+  border-color: hsl(155 14% 19%);
+  border-radius: 14px;
+  background: linear-gradient(145deg, hsl(160 14% 9%), hsl(160 16% 7%));
+  box-shadow: 0 12px 36px hsl(0 0% 0% / 0.28), inset 0 1px 0 hsl(150 30% 70% / 0.035);
+}
+.dark .wl-card-hover:hover {
+  border-color: hsl(145 72% 48% / 0.42);
+  box-shadow: 0 0 0 1px hsl(145 72% 48% / 0.08), 0 18px 42px hsl(0 0% 0% / 0.38);
+}
+.dark .wl-eyebrow {
+  color: hsl(150 18% 57%);
+  letter-spacing: 0.2em;
+}
+.dark .wl-input {
+  border-radius: 8px;
+  background: hsl(160 18% 5%);
+}
+.dark .wl-input:focus {
+  border-color: hsl(145 72% 48%);
+  box-shadow: 0 0 0 3px hsl(145 72% 48% / 0.13);
+}
+.dark .wl-chip {
+  border-radius: 6px;
+  background: hsl(160 12% 12%);
+}
+.dark .wl-mesh::before {
+  background:
+    linear-gradient(135deg, hsl(145 72% 48% / 0.08), transparent 42%),
+    radial-gradient(360px 180px at 90% 0%, hsl(174 78% 48% / 0.08), transparent 65%);
+}
+.dark .text-gradient-brand,
+.dark .text-gradient-warm {
+  background: none;
+  color: hsl(var(--primary));
+}
+.dark ::selection { background: hsl(145 72% 48% / 0.25); }
