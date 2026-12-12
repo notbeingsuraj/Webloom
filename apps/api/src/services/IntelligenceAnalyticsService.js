@@ -149,19 +149,54 @@ export function forecastReviewGrowth(observations = [], horizonDays = 30) {
   };
 }
 
-export function scoreOpportunity(lead) {
-  const auditScore = Number(lead.analysis?.audit?.overallScore);
+export function scoreOpportunity(lead = {}) {
+  // Missing is not the same as false. Only score a missing website when an
+  // upstream source explicitly recorded that no website was found.
+  const auditRaw = lead.analysis?.audit?.overallScore;
+  const auditScore = auditRaw !== null && auditRaw !== undefined && auditRaw !== '' ? Number(auditRaw) : null;
+  const validAuditScore = finiteNumber(auditScore) && auditScore >= 0 && auditScore <= 10 ? auditScore : null;
   const ratingValue = rating(lead);
   const reviewValue = reviewCount(lead);
-  const website = lead.contact?.website || lead.analysis?.businessData?.contact?.website || null;
-  const evidence = [];
-  let score = 0;
-  if (!website) { score += 35; evidence.push('No website was found in the saved business profile.'); }
-  if (finiteNumber(auditScore)) { score += Math.max(0, Math.min(30, 30 - auditScore * 3)); evidence.push(`Digital audit score: ${auditScore}/10.`); }
-  if (ratingValue !== null && ratingValue < 4) { score += 15; evidence.push(`Observed rating is ${ratingValue}/5.`); }
-  if (reviewValue !== null && reviewValue >= 20 && ratingValue !== null && ratingValue < 4.2) { score += 10; evidence.push('Meaningful review volume with room to investigate customer experience.'); }
-  if (!lead.contact?.phone && !lead.contact?.email) { score += 10; evidence.push('No direct contact detail was saved.'); }
-  return { score: Math.min(100, score), priority: score >= 65 ? 'high' : score >= 35 ? 'medium' : 'low', evidence, confidence: evidence.length ? 'medium' : 'low', disclaimer: 'This is a business audit prioritization heuristic, not a prediction of revenue, growth or commercial intent.' };
+  const website = lead.contact?.website || lead.analysis?.businessData?.contact?.website || lead.analysis?.businessData?.identity?.website || null;
+  const explicitNoWebsite = lead.websiteExists === false
+    || lead.businessData?.websiteExists === false
+    || lead.analysis?.businessData?.websiteExists === false
+    || lead.analysis?.digitalPresence?.websiteStatus === 'not_found';
+  const hasContact = Boolean(lead.contact?.phone || lead.contact?.email
+    || lead.analysis?.businessData?.contact?.phone || lead.analysis?.businessData?.contact?.email);
+  const factors = [];
+  if (website) factors.push({ id: 'website_present', points: 0, maxPoints: 35, observed: true, evidence: 'A website URL is present in the saved business profile.' });
+  else if (explicitNoWebsite) factors.push({ id: 'website_missing', points: 35, maxPoints: 35, observed: true, evidence: 'An upstream source explicitly recorded that no website was found.' });
+  if (validAuditScore !== null) factors.push({
+    id: 'digital_audit', points: Math.max(0, Math.min(30, 30 - validAuditScore * 3)),
+    maxPoints: 30, observed: true, evidence: `Digital audit score: ${validAuditScore}/10.`
+  });
+  if (ratingValue !== null) factors.push({
+    id: 'public_rating', points: ratingValue < 4 ? 15 : 0,
+    maxPoints: 15, observed: true, evidence: `Observed public rating: ${ratingValue}/5.`
+  });
+  if (reviewValue !== null && ratingValue !== null) factors.push({
+    id: 'review_volume_and_rating', points: reviewValue >= 20 && ratingValue < 4.2 ? 10 : 0,
+    maxPoints: 10, observed: true, evidence: `Observed review count: ${reviewValue}; rating: ${ratingValue}/5.`
+  });
+  if (hasContact || lead.contact?.phone === null || lead.contact?.email === null) factors.push({
+    id: 'contactability', points: hasContact ? 0 : 10,
+    maxPoints: 10, observed: true, evidence: hasContact ? 'At least one direct contact detail is present.' : 'Contact fields are explicitly empty in the saved profile.'
+  });
+  const evidence = factors.map((item) => item.evidence);
+  const score = factors.length ? Math.round(factors.reduce((sum, item) => sum + item.points, 0)) : 0;
+  const coverage = Math.round((factors.reduce((sum, item) => sum + item.maxPoints, 0) / 100) * 100);
+  const confidence = factors.length >= 4 ? 'medium' : factors.length >= 2 ? 'low' : 'very_low';
+  return {
+    score,
+    status: factors.length ? 'PARTIAL_EVIDENCE' : 'INSUFFICIENT_DATA',
+    priority: !factors.length ? 'unrated' : score >= 65 ? 'high' : score >= 35 ? 'medium' : 'low',
+    evidence,
+    factors,
+    methodology: { version: 'opportunity-score-v2', observedFactorCount: factors.length, evidenceCoveragePercent: coverage, confidence },
+    confidence,
+    disclaimer: 'This is an evidence-limited audit prioritization heuristic, not a prediction of revenue, growth, demand or commercial intent. Missing data is not treated as a negative business signal.'
+  };
 }
 
 export function buildSentimentOverview(leads = []) {
@@ -195,23 +230,59 @@ export function buildSentimentOverview(leads = []) {
   };
 }
 
+function normalizedPeerKey(value) {
+  return String(value || '').trim().toLocaleLowerCase().replace(/\\s+/g, ' ');
+}
+function median(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return Number((sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2).toFixed(2));
+}
+function percentileRank(values, targetValue) {
+  if (targetValue == null || !values.length) return null;
+  return Math.round((values.filter((value) => value <= targetValue).length / values.length) * 100);
+}
 export function buildCompetitorComparisons(leads = [], businessId = null) {
   const target = businessId ? leads.find((lead) => lead._id === businessId) : null;
   const category = target ? businessCategory(target) : null;
   const location = target ? businessLocation(target) : null;
+  const categoryKey = normalizedPeerKey(category);
+  const locationKey = normalizedPeerKey(location);
   const peers = leads.filter((lead) => {
     if (target && lead._id === target._id) return false;
-    return (!category || businessCategory(lead) === category) && (!location || businessLocation(lead) === location);
+    return (!target || (
+      normalizedPeerKey(businessCategory(lead)) === categoryKey
+      && normalizedPeerKey(businessLocation(lead)) === locationKey
+    ));
   });
   const ratings = peers.map(rating).filter(finiteNumber);
-  const reviews = peers.map(reviewCount).filter(finiteNumber);
+  const reviews = peers.map(reviewCount).filter((value) => finiteNumber(value) && value >= 0);
+  const targetRating = target ? rating(target) : null;
+  const targetReviews = target ? reviewCount(target) : null;
+  const sufficientPeers = peers.length >= 3;
   return {
-    target: target ? { id: target._id, name: businessName(target), category, location, rating: rating(target), reviewCount: reviewCount(target) } : null,
+    status: !target ? (peers.length ? 'WORKSPACE_COHORT' : 'NO_DATA')
+      : sufficientPeers ? 'COMPARABLE_COHORT_AVAILABLE' : 'INSUFFICIENT_PEERS',
+    target: target ? { id: target._id, name: businessName(target), category, location, rating: targetRating, reviewCount: targetReviews } : null,
     peerCount: peers.length,
+    cohortQuality: { minimumRecommendedPeers: 3, sufficientForDirectionalComparison: sufficientPeers, ratingSampleSize: ratings.length, reviewCountSampleSize: reviews.length },
     peerAverageRating: ratings.length ? Number((ratings.reduce((sum, value) => sum + value, 0) / ratings.length).toFixed(2)) : null,
+    peerMedianRating: median(ratings),
     peerAverageReviewCount: reviews.length ? Number((reviews.reduce((sum, value) => sum + value, 0) / reviews.length).toFixed(1)) : null,
+    peerMedianReviewCount: median(reviews),
+    targetPercentile: {
+      rating: targetRating === null ? null : percentileRank(ratings, targetRating),
+      reviewCount: targetReviews === null ? null : percentileRank(reviews, targetReviews),
+      note: 'Percentiles compare the target against saved peer observations only; they are not market-wide rankings.'
+    },
     peers: peers.map((lead) => ({ id: lead._id, name: businessName(lead), category: businessCategory(lead), location: businessLocation(lead), rating: rating(lead), reviewCount: reviewCount(lead) })),
-    limitations: ['Comparisons use only businesses saved in this Webloom workspace.', target ? 'The peer group is a simple category and location match, not a verified competitor relationship.' : 'Without a target business, this is a workspace-wide comparison set, not a competitor group.']
+    limitations: [
+      'Comparisons use only businesses saved in this Webloom workspace.',
+      target ? 'The peer group is a normalized category and location match, not a verified competitor relationship.' : 'Without a target business, this is a workspace cohort, not a competitor group.',
+      'Fewer than three peers is insufficient for a stable directional benchmark.',
+      'Missing ratings and review counts are excluded from their respective samples, not treated as zero.'
+    ]
   };
 }
 

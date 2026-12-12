@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildOverview, buildMarketAnalysis, detectTrends, forecastReviewGrowth, scoreOpportunity } from './IntelligenceAnalyticsService.js';
+import { buildOverview, buildMarketAnalysis, detectTrends, forecastReviewGrowth, scoreOpportunity, buildCompetitorComparisons } from './IntelligenceAnalyticsService.js';
 
 test('overview aggregates only observed local businesses', () => {
   const result = buildOverview([{ _id: '1', businessName: 'A', businessCategory: 'Cafe', location: { city: 'Chandigarh' }, businessData: { rating: 4.5, reviewCount: 12 } }]);
@@ -44,4 +44,41 @@ test('opportunity scoring returns evidence and a bounded score', () => {
   const result = scoreOpportunity({ contact: {}, businessData: { rating: 3.5, reviewCount: 50 }, analysis: { audit: { overallScore: 3 } } });
   assert.ok(result.score >= 0 && result.score <= 100);
   assert.ok(result.evidence.length > 0);
+});
+
+test('opportunity scoring does not treat missing website data as a missing website', () => {
+  const result = scoreOpportunity({ contact: {}, businessData: {}, analysis: {} });
+  assert.equal(result.status, 'INSUFFICIENT_DATA');
+  assert.equal(result.priority, 'unrated');
+  assert.equal(result.score, 0);
+  assert.match(result.disclaimer, /Missing data is not treated as a negative/);
+});
+test('opportunity scoring only penalizes an explicitly absent website', () => {
+  const unknown = scoreOpportunity({ contact: {}, analysis: {} });
+  const absent = scoreOpportunity({ websiteExists: false, contact: {}, analysis: {} });
+  assert.equal(unknown.score, 0);
+  assert.equal(absent.score, 35);
+  assert.equal(absent.status, 'PARTIAL_EVIDENCE');
+  assert.equal(absent.factors[0].id, 'website_missing');
+});
+test('competitor comparisons expose cohort sufficiency and robust medians', () => {
+  const leads = [
+    { _id: 'target', businessName: 'Target', businessCategory: 'Cafe', location: { city: 'Chandigarh' }, businessData: { rating: 4.2, reviewCount: 50 } },
+    { _id: 'p1', businessName: 'Peer 1', businessCategory: ' cafe ', location: { city: 'chandigarh' }, businessData: { rating: 4, reviewCount: 20 } },
+    { _id: 'p2', businessName: 'Peer 2', businessCategory: 'Cafe', location: { city: 'Chandigarh' }, businessData: { rating: 4.5, reviewCount: 40 } },
+    { _id: 'p3', businessName: 'Peer 3', businessCategory: 'Cafe', location: { city: 'Chandigarh' }, businessData: { rating: 5, reviewCount: 60 } },
+  ];
+  const result = buildCompetitorComparisons(leads, 'target');
+  assert.equal(result.status, 'COMPARABLE_COHORT_AVAILABLE');
+  assert.equal(result.peerCount, 3);
+  assert.equal(result.peerMedianRating, 4.5);
+  assert.equal(result.targetPercentile.rating, 33);
+});
+test('competitor comparison refuses to label a tiny cohort sufficient', () => {
+  const result = buildCompetitorComparisons([
+    { _id: 'target', businessCategory: 'Cafe', location: { city: 'Chandigarh' } },
+    { _id: 'peer', businessCategory: 'Cafe', location: { city: 'Chandigarh' } },
+  ], 'target');
+  assert.equal(result.status, 'INSUFFICIENT_PEERS');
+  assert.equal(result.cohortQuality.sufficientForDirectionalComparison, false);
 });
