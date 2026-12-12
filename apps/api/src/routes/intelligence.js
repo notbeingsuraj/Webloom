@@ -97,6 +97,43 @@ router.post('/audits/:businessId/financial-scenario', async (req, res, next) => 
   } catch (error) { next(error); }
 });
 
+
+/** Historical reputation trajectory. Review velocity is a public-signal proxy, not revenue growth. */
+router.get('/predictions/:businessId/trajectory', async (req, res, next) => {
+  try {
+    await localStore.initialize();
+    const observations = (await localStore.listJSON(`businesses/${req.params.businessId}/history`))
+      .filter((item) => item?.capturedAt)
+      .sort((a, b) => new Date(a.capturedAt) - new Date(b.capturedAt));
+    const usable = observations.filter((item) => Number.isFinite(Number(item.reviewCount)) && item.reviewCount !== null);
+    if (usable.length < 3) return res.json({ success: true, data: {
+      status: 'INSUFFICIENT_HISTORICAL_DATA', requiredObservations: 3, availableObservations: usable.length,
+      note: 'Collect at least three timestamped review-count observations before interpreting direction.'
+    } });
+    const firstAt = new Date(usable[0].capturedAt).getTime();
+    const points = usable.map((item) => ({ day: (new Date(item.capturedAt).getTime() - firstAt) / 86400000, count: Number(item.reviewCount), rating: Number.isFinite(Number(item.rating)) ? Number(item.rating) : null }));
+    const meanX = points.reduce((sum, item) => sum + item.day, 0) / points.length;
+    const meanY = points.reduce((sum, item) => sum + item.count, 0) / points.length;
+    const denominator = points.reduce((sum, item) => sum + (item.day - meanX) ** 2, 0);
+    if (!denominator) return res.json({ success: true, data: { status: 'INSUFFICIENT_TIME_VARIATION', availableObservations: points.length, note: 'Observations need to be captured at different times.' } });
+    const slope = points.reduce((sum, item) => sum + (item.day - meanX) * (item.count - meanY), 0) / denominator;
+    const intercept = meanY - slope * meanX;
+    const latest = points[points.length - 1];
+    const forecast = (days) => Math.max(0, Number((intercept + slope * (latest.day + days)).toFixed(1)));
+    const latestRating = [...points].reverse().find((item) => item.rating !== null)?.rating ?? null;
+    const firstRating = points.find((item) => item.rating !== null)?.rating ?? null;
+    const direction = slope > 0.02 ? 'POSITIVE_REVIEW_MOMENTUM' : slope < -0.02 ? 'NEGATIVE_REVIEW_MOMENTUM' : 'FLAT_REVIEW_MOMENTUM';
+    res.json({ success: true, data: {
+      status: 'OK', direction, observations: points.length, capturedFrom: usable[0].capturedAt, capturedTo: usable[usable.length - 1].capturedAt,
+      averageDailyReviewChange: Number(slope.toFixed(3)), latestObservedReviewCount: latest.count,
+      projectedReviewCount30Days: forecast(30), projectedReviewCount90Days: forecast(90),
+      ratingChange: firstRating !== null && latestRating !== null ? Number((latestRating - firstRating).toFixed(2)) : null,
+      latestObservedRating: latestRating,
+      limitations: ['Review velocity is a public reputation signal, not customer acquisition or revenue growth.', 'Linear extrapolation assumes historical collection and review behavior remain stable.', 'Sparse observations and irregular collection intervals reduce reliability.']
+    } });
+  } catch (error) { next(error); }
+});
+
 router.get('/predictions', async (req, res, next) => {
   try { await localStore.initialize(); res.json({ success: true, data: await localStore.listJSON('predictions') }); }
   catch (error) { next(error); }
