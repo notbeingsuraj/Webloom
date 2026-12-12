@@ -161,7 +161,7 @@ export function scoreOpportunity(lead) {
   if (ratingValue !== null && ratingValue < 4) { score += 15; evidence.push(`Observed rating is ${ratingValue}/5.`); }
   if (reviewValue !== null && reviewValue >= 20 && ratingValue !== null && ratingValue < 4.2) { score += 10; evidence.push('Meaningful review volume with room to investigate customer experience.'); }
   if (!lead.contact?.phone && !lead.contact?.email) { score += 10; evidence.push('No direct contact detail was saved.'); }
-  return { score: Math.min(100, score), priority: score >= 65 ? 'high' : score >= 35 ? 'medium' : 'low', evidence, confidence: evidence.length ? 'medium' : 'low', disclaimer: 'This is a prospecting heuristic, not a prediction of revenue or purchase intent.' };
+  return { score: Math.min(100, score), priority: score >= 65 ? 'high' : score >= 35 ? 'medium' : 'low', evidence, confidence: evidence.length ? 'medium' : 'low', disclaimer: 'This is a business audit prioritization heuristic, not a prediction of revenue, growth or commercial intent.' };
 }
 
 export function buildSentimentOverview(leads = []) {
