@@ -80,8 +80,8 @@ export class LocalGoogleMapsScraperAdapter {
   async validateBinary() {
     if (!this.isAvailable()) return { valid: false, error: 'Official scraper binary not found' };
     try {
-      const result = await this._run(['--version'], { timeoutMs: 10000 });
-      return { valid: true, version: result.stdout.trim() || 'installed' };
+      const result = await this._run(['-help'], { timeoutMs: 10000 });
+      return { valid: true, version: 'native-cli-ready' };
     } catch (error) {
       return { valid: false, error: error.message };
     }
@@ -208,7 +208,10 @@ export class LocalGoogleMapsScraperAdapter {
       };
       const timer = setTimeout(() => {
         child.kill('SIGTERM');
-        setTimeout(() => { if (!child.killed) child.kill('SIGKILL'); }, 1500).unref?.();
+        const forceTimer = setTimeout(() => {
+          if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+        }, 1500);
+        forceTimer.unref?.();
         finish(new Error(`Google Maps scraper timed out after ${timeoutMs}ms`));
       }, timeoutMs);
       child.stdout.on('data', chunk => { stdout += chunk.toString(); });
