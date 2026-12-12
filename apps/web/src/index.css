@@ -51,10 +51,10 @@
     --shadow-card-hover: 0 2px 4px hsl(224 30% 20% / 0.06), 0 22px 44px -18px hsl(224 30% 20% / 0.2);
     --shadow-pop: 0 12px 34px -12px hsl(224 30% 20% / 0.24);
     --shadow-glow-blue: 0 10px 34px -10px hsl(222 89% 55% / 0.5);
-    --shadow-glow-violet: 0 10px 34px -10px hsl(262 83% 60% / 0.45);
+    --shadow-glow-violet: 0 10px 34px -10px hsl(195 75% 42% / 0.24);
     --shadow-glow-orange: 0 10px 34px -10px hsl(27 95% 55% / 0.45);
     --shadow-glow-green: 0 10px 34px -10px hsl(158 62% 38% / 0.42);
-    --shadow-glow-pink: 0 10px 34px -10px hsl(338 82% 62% / 0.42);
+    --shadow-glow-pink: 0 10px 34px -10px hsl(42 72% 48% / 0.18);
   }
 
   .dark {
@@ -93,10 +93,10 @@
     --shadow-card-hover: 0 2px 4px hsl(0 0% 0% / 0.35), 0 24px 48px -20px hsl(0 0% 0% / 0.65);
     --shadow-pop: 0 14px 38px -12px hsl(0 0% 0% / 0.7);
     --shadow-glow-blue: 0 10px 34px -10px hsl(217 91% 62% / 0.4);
-    --shadow-glow-violet: 0 10px 34px -10px hsl(174 78% 48% / 0.22);
+    --shadow-glow-violet: 0 10px 34px -10px hsl(174 68% 45% / 0.2);
     --shadow-glow-orange: 0 10px 34px -10px hsl(27 92% 62% / 0.36);
     --shadow-glow-green: 0 10px 34px -10px hsl(158 55% 52% / 0.34);
-    --shadow-glow-pink: 0 10px 34px -10px hsl(42 90% 58% / 0.22);
+    --shadow-glow-pink: 0 10px 34px -10px hsl(42 70% 52% / 0.16);
   }
 }
 
@@ -353,3 +353,27 @@
   color: hsl(var(--primary));
 }
 .dark ::selection { background: hsl(145 72% 48% / 0.25); }
+
+
+/* Webloom professional readability and strict non-pink/non-purple palette. */
+@layer base {
+  body { font-size: 15px; line-height: 1.65; letter-spacing: -0.005em; }
+  h1, h2, h3, h4 { line-height: 1.2; letter-spacing: -0.025em; }
+  p, li { text-wrap: pretty; }
+  :root { --radius: 0.875rem; }
+}
+@layer components {
+  .wl-card { border-radius: 16px; }
+  .wl-eyebrow { letter-spacing: 0.12em; font-size: 10px; }
+  .wl-chip { line-height: 1.45; }
+  .wl-input { min-height: 44px; }
+}
+/* Safety net: legacy utility classes cannot render pink, purple or violet. */
+[class*="pink"], [class*="purple"], [class*="violet"],
+[class*="fuchsia"], [class*="magenta"] {
+  color: hsl(var(--foreground)) !important;
+  background-color: hsl(var(--secondary)) !important;
+  background-image: none !important;
+  border-color: hsl(var(--border)) !important;
+  box-shadow: none !important;
+}

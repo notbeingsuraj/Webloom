@@ -85,7 +85,7 @@ export default function StrategyIntelligence() {
   const dna = lead?.analysis?.brandDNA;
   const analysisState = lead?.analysis?.brandStrategyStatus || 'not_attempted';
   const hasDNA = !!dna;
-  const showDNA = analysisState === 'ok' && hasDNA;
+  const showDNA = hasDNA && (analysisState === 'ok' || dna?.metadata?.generationMode === 'evidence_fallback');
 
   const renderTabContent = (tab: StrategyTab) => {
     switch (tab) {
@@ -209,6 +209,37 @@ export default function StrategyIntelligence() {
                       </div>
                     )}
                   </div>
+                {dna.audienceInsights && (
+                  <section className="mt-6 space-y-4">
+                    <div>
+                      <p className="wl-eyebrow">Decision intelligence</p>
+                      <h3 className="mt-1 text-lg font-semibold tracking-tight text-foreground">How customers choose this business</h3>
+                      <p className="mt-1 text-sm leading-6 text-muted-foreground">Actionable audience hypotheses, with confidence and evidence limitations kept visible.</p>
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {[
+                        ['Priority segments', dna.audienceInsights.prioritySegments],
+                        ['Jobs to be done', dna.audienceInsights.jobsToBeDone],
+                        ['Decision factors', dna.audienceInsights.decisionFactors],
+                        ['Likely objections', dna.audienceInsights.likelyObjections],
+                        ['Acquisition channels', dna.audienceInsights.acquisitionChannels],
+                        ['Retention levers', dna.audienceInsights.retentionLevers],
+                      ].map(([heading, items]: any) => items?.length ? (
+                        <div key={heading} className="rounded-xl border border-border bg-background p-4">
+                          <h4 className="text-sm font-semibold text-foreground">{heading}</h4>
+                          <ul className="mt-3 space-y-2">
+                            {items.slice(0, 6).map((item: any, index: number) => (
+                              <li key={index} className="border-l-2 border-primary/50 pl-3 text-sm leading-6 text-muted-foreground">
+                                {typeof item === 'string' ? item : <><span className="font-medium text-foreground">{item.segment || item.need || item.recommendation}</span>{item.need && item.segment && <span>: {item.need}</span>}{item.buyingSignal && <span className="block text-xs">Signal: {item.buyingSignal}</span>}{item.priority && <span className="block text-xs">Priority: {item.priority} · Confidence: {Math.round((item.confidence || 0) * 100)}%</span>}</>}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null)}
+                    </div>
+                    {dna.audienceInsights.evidenceLimitations && <p className="rounded-lg bg-secondary px-4 py-3 text-xs leading-5 text-muted-foreground">{dna.audienceInsights.evidenceLimitations}</p>}
+                  </section>
+                )}
               </div>
             </> ) : (
               <div className="wl-card p-6 text-center">
@@ -590,6 +621,12 @@ export default function StrategyIntelligence() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            {dna?.metadata?.generationMode === 'evidence_fallback' && (
+              <div className="max-w-xs rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-5 text-foreground">
+                <strong className="block">Evidence-based baseline</strong>
+                AI provider was unavailable. These insights are conservative hypotheses, not AI-verified conclusions.
+              </div>
+            )}
             <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-2.5 shadow-sm">
               <div>
                 <p className="wl-eyebrow">Strategy</p>

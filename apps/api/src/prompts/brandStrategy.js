@@ -34,6 +34,7 @@ Determine:
 15. Website objectives
 16. Primary CTA
 17. Secondary CTA
+18. Audience priority segments, jobs-to-be-done, decision factors, objections, acquisition channels and retention levers
 
 CRITICAL RULES:
 - Clearly separate facts from strategic inference
@@ -42,6 +43,9 @@ CRITICAL RULES:
 - Mark confidence levels where applicable
 - Return only verified trust signals
 - Use null for unavailable information
+- Never invent customer ages, income, gender or verified buyer demographics. Use explicit unknowns when unsupported.
+- Separate observed customer evidence from category-level hypotheses and assign confidence to each audience recommendation.
+- Make audience insights actionable: buying jobs, decision criteria, objections, acquisition channels and retention opportunities.
 
 OUTPUT FORMAT:
 Return strict JSON following this structure:
@@ -75,6 +79,15 @@ Return strict JSON following this structure:
         "importance": "string (low, medium, high)"
       }
     ]
+  },
+  "audienceInsights": {
+    "prioritySegments": [{"segment":"string","need":"string","buyingSignal":"string","priority":"high|medium|low","confidence":"number 0-1"}],
+    "jobsToBeDone": ["string"],
+    "decisionFactors": ["string"],
+    "likelyObjections": ["string"],
+    "acquisitionChannels": ["string"],
+    "retentionLevers": ["string"],
+    "evidenceLimitations": "string"
   },
   "customerIntent": [
     {
