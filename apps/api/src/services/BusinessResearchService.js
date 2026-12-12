@@ -601,6 +601,8 @@ class BusinessResearchService {
         if (scrapingMode === 'single' && sourceUrl) {
           // Single business mode - direct place URL
           scraperResults = await scraperAdapter.scrapeSingleBusiness(sourceUrl, {
+            // Request the extended review sample so dated review observations are available.
+            extraReviews: config?.googleMapsScraper?.extraReviews !== false,
             onProgress: (job) => {
               if (config?.debugBusinessAnalysis) {
                 console.log(`[GoogleMapsScraper] Progress: ${job.progress}%, ${job.completedPlaces}/${job.totalPlaces}`);
@@ -618,6 +620,7 @@ class BusinessResearchService {
               location,
               maxResults: 10,
               depth: 1,
+              extraReviews: config?.googleMapsScraper?.extraReviews !== false,
               onProgress: (job) => {
                 if (config?.debugBusinessAnalysis) {
                   console.log(`[GoogleMapsScraper] Progress: ${job.progress}%, ${job.completedPlaces}/${job.totalPlaces}`);
