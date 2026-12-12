@@ -126,7 +126,8 @@ class BrandStrategyService {
 
   buildFallbackBrandDNA(data, cause = null) {
     const canonical = CanonicalBusinessProfileService.fromEntityData({ record: data || {} });
-    const name = canonical.identity.name || data?.businessName || data?.name || 'This business';
+    const name = canonical.identity.name || data?.businessName || data?.name || null;
+    if (!name) throw new Error('Cannot create Brand DNA without a verified business name.');
     const category = canonical.business.category || data?.category || data?.businessCategory || 'local service business';
     const location = canonical.identity.address || data?.location?.city || data?.city || 'its local market';
     const rawServices = canonical.business.services || data?.services || [];
