@@ -324,7 +324,9 @@ class BusinessDataExtractor {
           'Sec-Fetch-User': '?1',
           'Upgrade-Insecure-Requests': '1',
         },
-        timeout: 5000,
+        // Direct Maps HTML is a last-resort fallback. Keep it short so a
+        // blocked Google response cannot add another multi-second stall.
+        timeout: 2500,
         validateStatus: (status) => status < 500,
       });
 
@@ -1067,20 +1069,36 @@ Rules:
           success: false,
         });
       } else {
-        // Use AI to extract structured profile from page content
-        extractedProfile = await this.extractWithAI(metadata, pageData.url);
-        // Lift the model attribution before validation strips unknown keys, so
-        // every AI-derived field can be traced to the provider+model that made
-        // it. Without this, AI output and verified data look identical later.
-        aiProvenance = extractedProfile?.aiProvenance || null;
-        // P1.2: aiExtracted must reflect whether the AI call actually
-        // produced the profile. When extractWithAI fails it returns a
-        // providerError sentinel — everything in that case comes from
-        // deterministic parsing below, not from the model.
-        aiExtracted = !extractedProfile?.providerError;
+        // CID markdown often already contains enough deterministic evidence
+        // (phone, address, category/rating, website) to build a useful first
+        // profile. Do not spend an AI request re-reading those same facts.
+        // The deterministic fields are merged into the profile immediately
+        // below, while URL-derived identity remains separately identified.
+        const deterministic = metadata?.extractedFields || {};
+        const deterministicEvidenceCount = [
+          deterministic.phone,
+          deterministic.address,
+          deterministic.category,
+          deterministic.website,
+          deterministic.rating,
+        ].filter((value) => value != null && value !== '').length;
+        const hasUsefulDeterministicEvidence = deterministicEvidenceCount >= 2;
 
-        // Validate and clean
-        extractedProfile = this.validateProfile(extractedProfile);
+        if (hasUsefulDeterministicEvidence) {
+          extractedProfile = null;
+          if (config.debugBusinessAnalysis) {
+            console.info(
+              `[BusinessDataExtractor] Skipping AI extraction; CID supplied ${deterministicEvidenceCount} deterministic business fields.`,
+            );
+          }
+        } else {
+          // Use AI only when the fetched page does not already expose enough
+          // deterministic business facts to construct a reliable profile.
+          extractedProfile = await this.extractWithAI(metadata, pageData.url);
+          aiProvenance = extractedProfile?.aiProvenance || null;
+          aiExtracted = !extractedProfile?.providerError;
+          extractedProfile = this.validateProfile(extractedProfile);
+        }
       }
 
       // Deterministic direct-HTML fields outrank AI output and are merged only
