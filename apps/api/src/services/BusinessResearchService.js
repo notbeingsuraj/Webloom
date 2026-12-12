@@ -7,6 +7,7 @@
  */
 
 import BusinessProfile from './BusinessProfile.js';
+import ReviewIntelligenceService from './ReviewIntelligenceService.js';
 import WebExtractionProvider from './providers/WebExtractionProvider.js';
 import GoogleMapsUrlParserProvider from './GoogleMapsUrlParserProvider.js';
 import { extractDeterministicHints } from './providers/ProviderAdapter.js';
@@ -600,6 +601,8 @@ class BusinessResearchService {
         if (scrapingMode === 'single' && sourceUrl) {
           // Single business mode - direct place URL
           scraperResults = await scraperAdapter.scrapeSingleBusiness(sourceUrl, {
+            // Request the extended review sample so dated review observations are available.
+            extraReviews: config?.googleMapsScraper?.extraReviews !== false,
             onProgress: (job) => {
               if (config?.debugBusinessAnalysis) {
                 console.log(`[GoogleMapsScraper] Progress: ${job.progress}%, ${job.completedPlaces}/${job.totalPlaces}`);
@@ -617,6 +620,7 @@ class BusinessResearchService {
               location,
               maxResults: 10,
               depth: 1,
+              extraReviews: config?.googleMapsScraper?.extraReviews !== false,
               onProgress: (job) => {
                 if (config?.debugBusinessAnalysis) {
                   console.log(`[GoogleMapsScraper] Progress: ${job.progress}%, ${job.completedPlaces}/${job.totalPlaces}`);
@@ -1616,6 +1620,10 @@ class BusinessResearchService {
     const reviewCount = profile.get('ratings.review_count');
     const reviews = profile.get('ratings.reviews') || [];
     const reviewSummary = profile.get('ratings.review_summary') || null;
+    const reviewIntelligence = ReviewIntelligenceService.analyzeReviews(reviews, {
+      overallRating: ratingInfo.value,
+      overallReviewCount: reviewCountInfo.value,
+    });
     const sentiment = profile.get('ratings.sentiment') || null;
     const themes = profile.get('ratings.themes') || [];
     const services = profile.get('identity.services') || [];
@@ -1742,6 +1750,7 @@ class BusinessResearchService {
       reviewSummary,
       sentiment,
       themes,
+      reviewIntelligence,
       reputation: reputationData,
       openingHours: profile.get('hours') || null,
       photos: [],
@@ -1818,6 +1827,9 @@ class BusinessResearchService {
     
     const unwrap = (obj) => {
       if (!obj || typeof obj !== 'object') return obj;
+      // Preserve arrays: turning them into numeric-keyed objects silently
+      // destroys scraper review collections and other list-valued evidence.
+      if (Array.isArray(obj)) return obj.map(unwrap);
       if (obj.value !== undefined) return obj.value;
       const result = {};
       for (const [key, value] of Object.entries(obj)) {

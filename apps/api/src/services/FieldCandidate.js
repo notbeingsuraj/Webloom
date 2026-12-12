@@ -237,6 +237,9 @@ export function createCandidatesFromRecord(record, provenance = 'discovered', so
   if (record?.ratings) {
     if (typeof record.ratings.rating === 'number') add('ratings.rating', record.ratings.rating, confidence.rating);
     if (typeof record.ratings.review_count === 'number') add('ratings.review_count', record.ratings.review_count, confidence.review_count);
+    // Review records are first-class evidence. Without this candidate the scraper's
+    // dated review array is silently dropped before BusinessProfile projection.
+    if (Array.isArray(record.reviews) && record.reviews.length) add('ratings.reviews', record.reviews, confidence.reviews);
   }
   if (record?.hours && typeof record.hours === 'object') {
     add('hours', record.hours);

@@ -7,6 +7,7 @@ import ScoreIndicator from '../components/ui/ScoreIndicator';
 import AuditRow from '../components/ui/AuditRow';
 import ReputationPanel from '../components/ReputationPanel';
 import OpportunityInsights from '../components/OpportunityInsights';
+import ReviewIntelligencePanel from '../components/ReviewIntelligencePanel';
 import MissingIntelligence from '../components/MissingIntelligence';
 import { IntentList, TriggerList, ObjectiveList, VisualDirectionPanel } from '../components/IntelligenceCards';
 import usePageMetadata from '../hooks/usePageMetadata';
@@ -346,6 +347,7 @@ export default function LeadDetail() {
       {currentTab === 'Overview' && (
         <>
           <OpportunityInsights lead={lead} />
+          <ReviewIntelligencePanel data={lead?.analysis?.businessData?.reviewIntelligence} />
           {lead?.analysis?.enrichmentStatus === 'partial' && (
             <section className="wl-card border border-warning/30 p-6" aria-label="Basic scrape results">
               <div className="flex flex-wrap items-start justify-between gap-3">

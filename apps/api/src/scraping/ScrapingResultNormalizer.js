@@ -265,6 +265,8 @@ export class ScrapingResultNormalizer {
       rating: review.rating ? parseFloat(review.rating) : null,
       text: review.text || review.content || null,
       date: review.date || review.timestamp || null,
+      // Freeze relative review dates to the scrape time so future refreshes do not shift history.
+      collectedAt: scraped._scrapedAt || new Date().toISOString(),
       language: review.language || null,
       sourceUrl: scraped.reviewsLink || context.sourceUrl || null,
       provenance: this._withProvenance(null, 'discovered', 0.7, { 
