@@ -85,7 +85,7 @@ export default function StrategyIntelligence() {
   const dna = lead?.analysis?.brandDNA;
   const analysisState = lead?.analysis?.brandStrategyStatus || 'not_attempted';
   const hasDNA = !!dna;
-  const showDNA = analysisState === 'ok' && hasDNA;
+  const showDNA = hasDNA && (analysisState === 'ok' || dna?.metadata?.generationMode === 'evidence_fallback');
 
   const renderTabContent = (tab: StrategyTab) => {
     switch (tab) {
