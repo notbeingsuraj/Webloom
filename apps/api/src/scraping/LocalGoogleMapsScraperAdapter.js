@@ -154,7 +154,14 @@ export class LocalGoogleMapsScraperAdapter {
       config: { depth: 1, concurrency: 1, maxResults: 1, ...options },
     });
     if (!result.businesses.length) {
-      throw new Error('Google Maps scraper completed but returned no business records for this place URL');
+      const error = new Error('Google Maps scraper completed but returned no business records for this place URL');
+      error.code = 'SCRAPER_EMPTY_RESULTS';
+      error.diagnostics = {
+        source: result.source,
+        jobId: result.jobId,
+        stderr: result.stderr || '',
+      };
+      throw error;
     }
     return result;
   }

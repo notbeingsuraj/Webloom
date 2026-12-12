@@ -598,14 +598,52 @@ class BusinessResearchService {
         const scrapingMode = sourceUrl ? GoogleMapsUrlParser.getScrapingMode(sourceUrl) : 'multi';
         
         if (scrapingMode === 'single' && sourceUrl) {
-          // Single business mode - direct place URL
-          scraperResults = await scraperAdapter.scrapeSingleBusiness(sourceUrl, {
-            onProgress: (job) => {
-              if (config?.debugBusinessAnalysis) {
-                console.log(`[GoogleMapsScraper] Progress: ${job.progress}%, ${job.completedPlaces}/${job.totalPlaces}`);
-              }
-            },
-          });
+          // First try the exact place URL. If Google returns an empty result set,
+          // retry as a bounded text search using identity hints from that same URL.
+          // The normal identity/coordinate matcher below still has final authority,
+          // so a nearby similarly named business cannot silently replace the target.
+          try {
+            scraperResults = await scraperAdapter.scrapeSingleBusiness(sourceUrl, {
+              depth: 2,
+              maxResults: 5,
+              onProgress: (job) => {
+                if (config?.debugBusinessAnalysis) {
+                  console.log(`[GoogleMapsScraper] Progress: ${job.progress}%, ${job.completedPlaces}/${job.totalPlaces}`);
+                }
+              },
+            });
+          } catch (directScrapeError) {
+            if (directScrapeError?.code !== 'SCRAPER_EMPTY_RESULTS' && !/returned no business records/i.test(directScrapeError?.message || '')) throw directScrapeError;
+            console.warn('[GoogleMapsScraper] Exact place lookup returned no records; trying URL-derived search hints.', {
+              stderr: directScrapeError?.diagnostics?.stderr?.slice(-800) || null,
+            });
+            scraperResults = { businesses: [], totalCount: 0 };
+          }
+
+          if (!scraperResults?.businesses?.length) {
+            const searchQuery = hints.query || hints.name;
+            if (searchQuery) {
+              const location = hints.city
+                ? `${hints.city}${hints.state ? ', ' + hints.state : ''}${hints.country ? ', ' + hints.country : ''}`
+                : null;
+              console.warn('[GoogleMapsScraper] Direct place URL returned no records; retrying with URL-derived search hints', {
+                queryAvailable: Boolean(searchQuery),
+                locationAvailable: Boolean(location),
+              });
+              scraperResults = await scraperAdapter.scrapeMultiBusiness({
+                query: searchQuery,
+                location,
+                maxResults: 10,
+                depth: 2,
+                onProgress: (job) => {
+                  if (config?.debugBusinessAnalysis) {
+                    console.log(`[GoogleMapsScraper] Fallback search: ${job.message || job.status || 'running'}`);
+                  }
+                },
+              });
+              providerTrace.googleMapsScraperFallback = 'url_hint_search';
+            }
+          }
         } else {
           // Multi-business discovery mode - use search query from hints
           const searchQuery = hints.query || hints.name || null;
