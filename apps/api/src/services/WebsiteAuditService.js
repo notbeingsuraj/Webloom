@@ -92,7 +92,7 @@ export function analyzeWebsiteHtml(html,finalUrl,headers={}) {
   const viewport=metas.some(t=>/^viewport$/i.test(attr(t,'name')));
   const h1=(source.match(/<h1\b/gi)||[]).length;
   const images=source.match(/<img\b[^>]*>/gi)||[];
-  const missingAlt=images.filter(t=>attr(t,'alt')==='').length;
+  const missingAlt=images.filter(t=>!(/\\balt(?:\\s*=|\\s|>)/i.test(t))).length;
   const links=source.match(/<a\b[^>]*>/gi)||[];
   const emptyLinks=links.filter(t=>!attr(t,'href')||/^javascript:/i.test(attr(t,'href'))).length;
   const canonicalTag=(source.match(/<link\b[^>]*>/gi)||[]).find(t=>/canonical/i.test(attr(t,'rel')));
@@ -111,16 +111,19 @@ export function analyzeWebsiteHtml(html,finalUrl,headers={}) {
   const labels=source.match(/<label\b[^>]*>/gi)||[];
   const labelledIds=new Set(labels.map(tag=>attr(tag,'for')).filter(Boolean));
   const formControls=controls.filter(tag=>!/^hidden$/i.test(attr(tag,'type'))&&!/^(submit|button|reset)$/i.test(attr(tag,'type')));
+  const labelBlocks=source.match(/<label\\b[^>]*>[\\s\\S]*?<\\/label>/gi)||[];
   const unlabeledControls=formControls.filter(tag=>{
     const id=attr(tag,'id');
-    return !attr(tag,'aria-label')&&!attr(tag,'aria-labelledby')&&!(id&&labelledIds.has(id));
+    const wrapped=labelBlocks.some(label=>label.includes(tag));
+    return !attr(tag,'aria-label')&&!attr(tag,'aria-labelledby')&&!(id&&labelledIds.has(id))&&!wrapped;
   }).length;
   const buttons=source.match(/<button\b[^>]*>[\s\S]*?<\/button>/gi)||[];
   const unlabeledButtons=buttons.filter(tag=>{
     const opening=tag.match(/^<button\b[^>]*>/i)?.[0]||'';
     const inner=tag.replace(/^<button\b[^>]*>/i,'').replace(/<\/button>$/i,'');
-    const name=textContent(inner)||images.some(image=>attr(image,'alt'));
-    return !name&&!attr(opening,'aria-label')&&!attr(opening,'title');
+    const imageNames=(inner.match(/<img\\b[^>]*>/gi)||[]).some(image=>attr(image,'alt'));
+    const name=textContent(inner)||imageNames;
+    return !name&&!attr(opening,'aria-label')&&!attr(opening,'aria-labelledby')&&!attr(opening,'title');
   }).length;
   const hasMain=/<main\b|role\s*=\s*["']main["']/i.test(source);
   const headingLevels=(source.match(/<h[1-6]\b/gi)||[]).map(tag=>Number(tag.match(/h([1-6])/i)[1]));
