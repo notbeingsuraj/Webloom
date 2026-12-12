@@ -141,11 +141,15 @@ export function normalizeBrandStrategy(raw, canonical, context = {}) {
     trustSignals: (Array.isArray(raw.trustSignals) ? raw.trustSignals : [])
       .filter((signal) => {
         if (!signal || typeof signal !== 'object' || signal.verified !== true) return false;
-        const claim = String(signal.signal || signal.type || signal.value || '').toLowerCase();
-        const value = String(signal.value ?? '').toLowerCase();
+        const claim = String(signal.signal || signal.type || '').toLowerCase().trim();
+        const value = String(signal.value ?? '').toLowerCase().trim();
+        if (!claim && !value) return false;
         return (context.evidence?.verifiedTrustSignals || []).some((known) => {
-          const knownText = String(known.signal || known.value || '').toLowerCase();
-          return knownText && (claim.includes(knownText) || knownText.includes(claim) || (value && (value.includes(knownText) || knownText.includes(value))));
+          const knownSignal = String(known.signal || known.type || '').toLowerCase().trim();
+          const knownValue = String(known.value ?? '').toLowerCase().trim();
+          const signalMatches = !knownSignal || claim === knownSignal || claim.includes(knownSignal);
+          const valueMatches = !knownValue || value === knownValue;
+          return Boolean((knownSignal || knownValue) && signalMatches && valueMatches);
         });
       }),
     brandPersonality: {
