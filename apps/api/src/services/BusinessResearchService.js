@@ -1620,7 +1620,10 @@ class BusinessResearchService {
     const reviewCount = profile.get('ratings.review_count');
     const reviews = profile.get('ratings.reviews') || [];
     const reviewSummary = profile.get('ratings.review_summary') || null;
-    const reviewIntelligence = ReviewIntelligenceService.analyzeReviews(reviews);
+    const reviewIntelligence = ReviewIntelligenceService.analyzeReviews(reviews, {
+      overallRating: ratingInfo.value,
+      overallReviewCount: reviewCountInfo.value,
+    });
     const sentiment = profile.get('ratings.sentiment') || null;
     const themes = profile.get('ratings.themes') || [];
     const services = profile.get('identity.services') || [];
