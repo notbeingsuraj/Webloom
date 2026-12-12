@@ -151,21 +151,32 @@ export interface CreateLeadOptions {
 }
 
 /**
- * The API wraps every response in an envelope: `{ success: true, data: ... }`.
- * Unwrap `data` here — in ONE place — so every consumer receives the payload
- * directly. Previously each caller unwrapped ad-hoc (or not at all), which made
- * envelope shape bugs easy to introduce and diagnose.
+ * api.ts response interceptor already unwraps successful { success, data }
+ * envelopes. This helper accepts that raw payload, while remaining compatible
+ * with an AxiosResponse or an envelope returned by older callers.
  */
 type LeadEnvelope<T> = { success: boolean; data: T };
 
 export const leadService = {
-  _unwrap<T>(response: { data: LeadEnvelope<T> | T }): T {
-    const body = response.data;
-    // Envelope detection: a body with a `data` field AND no lead fields is the
-    // wrapper. A lead object itself never has a top-level `data` key.
-    if (body && typeof body === 'object' && 'data' in body && !('_id' in body)) {
+  _unwrap<T>(response: unknown): T {
+    if (!response || typeof response !== 'object') return response as T;
+
+    // Support a raw AxiosResponse when a caller bypasses the interceptor.
+    let body: any = response;
+    if ('data' in body && 'status' in body && 'config' in body) {
+      body = body.data;
+    }
+
+    // Support an API envelope, but do not unwrap ordinary domain objects.
+    if (
+      body &&
+      typeof body === 'object' &&
+      'success' in body &&
+      'data' in body
+    ) {
       return (body as LeadEnvelope<T>).data;
     }
+
     return body as T;
   },
 
@@ -200,7 +211,7 @@ export const leadService = {
     const audit = anyPayload?.audit ?? anyPayload?.analysis?.audit;
     console.debug('[leadService] analysis response', {
       requestId,
-      status: response.status,
+      responseShape: 'interceptor-unwrapped-payload',
       elapsedMs,
       elapsed: `${(elapsedMs / 1000).toFixed(1)}s`,
       payloadShape: {
@@ -243,8 +254,8 @@ export const leadService = {
   },
 
   async generateBrandDNA(id: string) {
-    const response = await api.post<{ success: true; data: unknown }>(`/leads/${id}/brand-dna`);
-    return response.data;
+    const response = await api.post(`/leads/${id}/brand-dna`);
+    return this._unwrap<unknown>(response);
   },
 
 
