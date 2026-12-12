@@ -24,6 +24,10 @@ test('brand context is compact and excludes raw reviews and provider traces', ()
 });
 
 test('normalizes optional DNA sections without inventing factual claims', () => {
+  const context = buildBrandStrategyContext({
+    facts: ['The cafe serves coffee and breakfast.'],
+    trustSignals: [{ signal: 'rating', value: '4.4', verified: true }],
+  }, canonical);
   const output = normalizeBrandStrategy({
     businessIdentity: { name: 'wrong model name', category: 'wrong category' },
     audience: { primary: 'Local breakfast customers' },
@@ -31,7 +35,7 @@ test('normalizes optional DNA sections without inventing factual claims', () => 
     conversionStrategy: { primaryCTA: { text: 'View the menu' } },
     services: { core: ['Coffee'] },
     trustSignals: [{ signal: 'Unverified award', verified: false }, { signal: '4.4 rating', verified: true }],
-  }, canonical);
+  }, canonical, context);
   assert.equal(output.businessIdentity.name, 'North Star Cafe');
   assert.equal(output.businessIdentity.category, 'Cafe');
   assert.equal(output.audience.primary.segment, 'Local breakfast customers');
