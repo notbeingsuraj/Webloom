@@ -57,6 +57,10 @@ function createCustomerSegments(lead, data) {
     { id: 'experience_seekers', name: 'Experience-led customers', rationale: 'Likely to respond to service, atmosphere and the overall experience.', signals: signals.filter((s) => /staff|service|friendly|experience|ambience|atmosphere/i.test(s)).slice(0, 4) },
   ];
   const inferred = segments.filter((segment) => segment.signals.length > 0);
+  const aiAudience = clean(data.brand?.audience?.primary?.segment);
+  if (aiAudience && !inferred.some((segment) => segment.name.toLowerCase() === aiAudience.toLowerCase())) {
+    inferred.push({ id: 'brand_dna_audience', name: aiAudience, rationale: 'Primary audience hypothesis from the existing AI-generated Brand DNA assessment.', signals: (data.brand?.customerIntent || []).map((item) => item?.intent).filter(Boolean).slice(0, 3), classification: 'ai_inferred' });
+  }
   const fallback = {
     id: 'category_interest',
     name: 'Category-intent customers',
@@ -67,7 +71,7 @@ function createCustomerSegments(lead, data) {
   if (!inferred.length) inferred.push(fallback);
   return inferred.map((segment) => ({
     ...segment,
-    classification: 'inferred',
+    classification: segment.classification || 'inferred',
     confidence: segment.signals.length >= 2 ? 'medium' : 'low',
     evidenceCount: segment.signals.length,
     limitations: ['Segments are hypotheses inferred from public review themes and listed services, not verified customer demographics or transaction records.'],
@@ -181,6 +185,20 @@ export function buildBusinessAudit(lead, options = {}) {
       classification: 'evidence_based_assessment',
     },
     dimensions: factors,
+    brandIntelligence: {
+      status: data.brand?.positioning?.statement ? 'AVAILABLE' : 'NOT_AVAILABLE',
+      classification: 'ai_inferred',
+      positioning: data.brand?.positioning?.statement || null,
+      differentiation: data.brand?.positioning?.differentiation || null,
+      marketPosition: data.brand?.positioning?.marketPosition || null,
+      pricePosition: data.brand?.positioning?.pricePosition || null,
+      primaryAudience: data.brand?.audience?.primary?.segment || null,
+      audienceConfidence: asNumber(data.brand?.audience?.primary?.confidence),
+      painPoints: Array.isArray(data.brand?.painPoints) ? data.brand.painPoints.slice(0, 8) : [],
+      purchaseTriggers: Array.isArray(data.brand?.purchaseTriggers) ? data.brand.purchaseTriggers.slice(0, 8) : [],
+      strategicRecommendations: Array.isArray(data.brand?.strategicRecommendations) ? data.brand.strategicRecommendations.slice(0, 8) : [],
+      limitations: ['Brand DNA is AI-generated strategic interpretation. Validate audience, differentiation and positioning with first-party customer research.'],
+    },
     customerIntelligence: {
       segments: createCustomerSegments(lead, data),
       sentiment: { positive: data.positive, neutral: data.neutral, negative: data.negative, sampleSize: data.reviews.length },
@@ -189,6 +207,8 @@ export function buildBusinessAudit(lead, options = {}) {
     },
     growthIntelligence: {
       score: growthPotentialScore,
+      scoreFactors: growthScoreFactors,
+      scoringMethod: 'Sum of five capped observable-signal components: identified improvement levers (40), reputation strength (20), review evidence depth (15), service information coverage (10), and digital channel foundation (15). This is an opportunity-readiness index, not a probability or forecast.',
       opportunities: opportunitySignals,
       forecastStatus: 'INSUFFICIENT_HISTORICAL_DATA',
       note: 'Use timestamped business observations to generate directional forecasts. This score is not a revenue forecast.',
