@@ -94,7 +94,7 @@ export default function LeadsList() {
           <div className="divide-y divide-[#E5E5EA] bg-white">
             {leads.length > 0 ? (
               leads.map((lead: LeadListItem) => (
-                <Link key={lead._id} to={`/leads/${lead._id}`} className="grid gap-3 px-4 py-4 md:grid-cols-[1.5fr_1fr_1fr_0.8fr_0.8fr_0.9fr_0.9fr] md:items-center hover:bg-[#F7F7F8] transition-colors">
+                <Link key={lead._id} to={`/businesses/${lead._id}/audit`} className="grid gap-3 px-4 py-4 md:grid-cols-[1.5fr_1fr_1fr_0.8fr_0.8fr_0.9fr_0.9fr] md:items-center hover:bg-[#F7F7F8] transition-colors">
                   <div>
                     <p className="text-sm font-medium text-[#111111]">{lead.businessName}</p>
                   </div>
