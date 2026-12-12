@@ -162,7 +162,7 @@ class BusinessProfile {
     // empty slot (0.5 > 0) but can NEVER overwrite identified/discovered/
     // verified/user_provided identity (P1.2 AI quarantine).
     const provenancePriority = { verified: 4, discovered: 3, user_provided: 3, identified: 2, inferred: 1, ai_generated: 0.5 };
-    const currentPriority = current?.provenance ? provenancePriority[current.provenance] : 0;
+    let currentPriority = current?.provenance ? provenancePriority[current.provenance] : 0;
     const newPriority = provenancePriority[provenance] ?? 0;
     
     // Check for conflict before potentially overwriting
@@ -172,6 +172,7 @@ class BusinessProfile {
       || (Array.isArray(current?.value) && current.value.length === 0)
       || (current?.value && typeof current.value === 'object' && !Array.isArray(current.value) && Object.keys(current.value).length === 0);
     const hasExistingValue = !currentValueIsEmpty;
+    if (currentValueIsEmpty) currentPriority = 0;
     
     // Create source if sourceInfo provided
     let sourceId = null;
