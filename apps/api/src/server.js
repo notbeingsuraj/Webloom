@@ -35,11 +35,12 @@ function renderAIBlock(health) {
 
   rows.push('');
   rows.push(`  Primary:     ${health.primary}`);
-  rows.push(`  Fallback 1:  ${health.secondary}`);
-  rows.push(`  Fallback 2:  ${health.fallback}`);
+  const independentFallbacks = health.chain.filter((provider) => provider !== health.primary);
+  rows.push(`  Fallbacks:   ${independentFallbacks.length ? independentFallbacks.join(' → ') : 'none (single-provider NVIDIA mode)'}`);
   rows.push('');
   rows.push('  Gateway:      none (direct provider calls)');
-  rows.push(`  Timeout:      ${health.timeoutMs}ms   Max retries: ${health.maxRetries}`);
+  rows.push(`  Request timeout: ${health.timeoutMs}ms   Global retries: ${health.maxRetries}`);
+  rows.push('  Brand DNA:      12 retries   1,200,000ms operation budget');
   rows.push('');
 
   return rows.join('\n');
