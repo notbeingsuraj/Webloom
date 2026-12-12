@@ -177,7 +177,8 @@ export default function LeadDetail() {
 
   const analysisState = lead?.analysis?.brandStrategyStatus || 'not_attempted';
   const hasBrandDNA = !!lead?.analysis?.brandDNA;
-  const showDna = analysisState === 'ok' && hasBrandDNA;
+  const showDna = (analysisState === 'ok' || analysisState === 'degraded') && hasBrandDNA;
+  const dnaIsFallback = lead?.analysis?.brandDNA?.metadata?.mode === 'deterministic_fallback';
   const dnaEmptyText = analysisState === 'failed' ? 'Analysis unavailable' : 'Analysis pending';
 
   const recommendedAction = useMemo(() => {
@@ -474,6 +475,12 @@ export default function LeadDetail() {
                   <button type="button" onClick={() => generateDNAMutation.mutate()} disabled={generateDNAMutation.isPending} className="mt-3 rounded-lg border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">
                     {generateDNAMutation.isPending ? 'Retrying…' : 'Retry Brand DNA'}
                   </button>
+                </div>
+              )}
+              {dnaIsFallback && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm text-foreground">
+                  <p className="font-semibold">Evidence-based baseline</p>
+                  <p className="mt-1 text-muted-foreground">NVIDIA AI did not complete this run. The sections below use available business facts and clearly labelled strategic hypotheses, not AI-validated conclusions. Retry Brand DNA for the full analysis.</p>
                 </div>
               )}
               <div className="mt-5 space-y-4">
