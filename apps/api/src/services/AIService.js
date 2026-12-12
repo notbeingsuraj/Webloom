@@ -172,6 +172,7 @@ class AIService {
     systemPrompt = null,
     operation = null,
     totalBudgetMs = null,
+    attemptTimeoutMs = null,
   }) {
     if (!prompt || typeof prompt !== 'string') {
       throw new AIError({
@@ -276,7 +277,7 @@ class AIService {
             temperature,
             maxTokens: effectiveMaxTokens,
             responseFormat,
-            timeoutMs: Math.min(provider.timeoutMs, remainingMs),
+            timeoutMs: Math.min(provider.timeoutMs, remainingMs, Number.isFinite(attemptTimeoutMs) && attemptTimeoutMs > 0 ? attemptTimeoutMs : Number.POSITIVE_INFINITY),
           });
 
           // A response cut off mid-answer is not a schema problem. Some models
