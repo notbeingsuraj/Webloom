@@ -32,7 +32,7 @@ export function isPublicAddress(ip) {
 export async function validatePublicTarget(input,resolver=dns.lookup) {
   let url;
   try { url=new URL(input); } catch { throw fail('A valid website URL is required.',400,'INVALID_URL'); }
-  if(!['http:','https:'].includes(url.protocol)||url.username||url.password||!url.hostname||(url.port&&!['80','443'].includes(url.port)))
+  if(!['http:','https:'].includes(url.protocol)||url.username||url.password||!url.hostname||(url.port&&url.port!==(url.protocol==='https:'?'443':'80')))
     throw fail('Only public HTTP or HTTPS URLs on standard ports are supported.',400,'UNSUPPORTED_URL');
   const hostname=url.hostname.toLowerCase().replace(/^\[|\]$/g,'');
   if(hostname==='localhost'||hostname.endsWith('.localhost')||hostname.endsWith('.local')||hostname.endsWith('.internal')||net.isIP(hostname))
