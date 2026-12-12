@@ -141,6 +141,39 @@ export default function LeadDetail() {
     return 'There is potential, but the current digital presence needs strategic refinement.';
   }, [score]);
 
+  const isCleanAddress = (value: unknown): value is string => {
+    if (typeof value !== 'string') return false;
+    const text = value.replace(/\\s+/g, ' ').trim();
+    if (text.length < 5 || text.length > 220) return false;
+    return !/https?:\\/\\/|google maps url|markdown content|final url:|click to remove|drag to change|nearby restaurants|\\b(search|close|directions|save|send to phone|get app|see photos)\\b/i.test(text);
+  };
+
+  const businessAddress = useMemo(() => {
+    const direct = lead?.location?.address;
+    if (isCleanAddress(direct)) return direct.trim();
+    const parts = [
+      lead?.location?.city,
+      lead?.location?.state,
+      lead?.location?.postalCode || lead?.location?.postal_code,
+      lead?.location?.country,
+    ].filter((part) => typeof part === 'string' && part.trim());
+    const fallback = [...new Set(parts.map((part: string) => part.trim()))].join(', ');
+    return isCleanAddress(fallback) ? fallback : null;
+  }, [lead?.location]);
+
+  const cleanFacts = useMemo(() => {
+    const facts = lead?.analysis?.metrics?.facts;
+    if (!Array.isArray(facts)) return [];
+    return facts.filter((fact: any) => {
+      const claim = typeof fact === 'string' ? fact : fact?.claim;
+      if (typeof claim !== 'string' || !claim.trim()) return false;
+      if (/^address\\s*:/i.test(claim)) {
+        return isCleanAddress(claim.replace(/^address\\s*:/i, '').trim());
+      }
+      return !/https?:\\/\\/|markdown content|google maps url|click to remove|drag to change/i.test(claim);
+    }).slice(0, 8);
+  }, [lead?.analysis?.metrics?.facts]);
+
   const analysisState = lead?.analysis?.brandStrategyStatus || 'not_attempted';
   const hasBrandDNA = !!lead?.analysis?.brandDNA;
   const showDna = analysisState === 'ok' && hasBrandDNA;
@@ -386,9 +419,9 @@ export default function LeadDetail() {
               <dl className="grid gap-4 sm:grid-cols-2">
                 <div className="rounded-2xl border border-border bg-gradient-to-br from-secondary via-card to-primary/5 p-4 transition-colors hover:border-primary/30">
                   <dt className="wl-eyebrow">Location</dt>
-                  <dd className="mt-3 flex items-center gap-2 text-sm text-foreground">
+                  <dd className="mt-3 flex items-start gap-2 text-sm leading-6 text-foreground break-words">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary"><MapPin className="h-4 w-4" /></span>
-                    <span>{lead?.location?.address || <span className="text-muted-foreground">Not available</span>}</span>
+                    <span className="min-w-0 break-words">{businessAddress || <span className="text-muted-foreground">Address unavailable</span>}</span>
                   </dd>
                 </div>
                 <div className="rounded-2xl border border-border bg-gradient-to-br from-secondary via-card to-verified/5 p-4 transition-colors hover:border-verified/40">
@@ -417,7 +450,7 @@ export default function LeadDetail() {
                       <a href={lead.contact.website} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-primary hover:text-primary/80">
                         Visit site <ExternalLink className="h-3 w-3" />
                       </a>
-                    ) : <span className="text-muted-foreground">No website detected</span>}
+                    ) : <span className="text-muted-foreground">Not found in available sources</span>}
                   </dd>
                 </div>
               </dl>
@@ -435,7 +468,10 @@ export default function LeadDetail() {
                     <AlertCircle className="h-4 w-4" />
                     Brand DNA generation failed
                   </p>
-                  <p className="mt-1 text-xs leading-5 text-destructive/80">The business profile is still valid, but the AI analysis did not complete. Retry to regenerate.</p>
+                  <p className="mt-1 text-xs leading-5 text-destructive/80">The business profile is saved, but the AI provider did not return a valid brand strategy. Retry after checking the AI provider status.</p>
+                  <button type="button" onClick={() => generateDNAMutation.mutate()} disabled={generateDNAMutation.isPending} className="mt-3 rounded-lg border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">
+                    {generateDNAMutation.isPending ? 'Retrying…' : 'Retry Brand DNA'}
+                  </button>
                 </div>
               )}
               <div className="mt-5 space-y-4">
@@ -772,7 +808,7 @@ export default function LeadDetail() {
         <div className="wl-card p-6">
           <h2 className="font-display text-xl font-bold tracking-[-0.04em] text-foreground mb-4">Key findings & information gaps</h2>
           <div className="grid gap-4 md:grid-cols-2">
-            {lead?.analysis?.metrics?.facts && lead?.analysis?.metrics?.facts.length > 0 && (
+            {cleanFacts.length > 0 && (
               <div className="wl-card p-6">
                 <div className="flex items-center gap-2">
                   <h2 className="font-display text-xl font-bold tracking-[-0.04em] text-foreground">Key findings</h2>
@@ -781,10 +817,10 @@ export default function LeadDetail() {
                   </span>
                 </div>
                 <div className="mt-4 space-y-2">
-                  {lead.analysis.metrics.facts.slice(0, 8).map((fact: any, i: number) => (
+                  {cleanFacts.map((fact: any, i: number) => (
                     <div key={i} className="flex items-start gap-2.5 rounded-xl border border-border bg-gradient-to-br from-secondary/70 to-card px-4 py-3 text-sm text-foreground">
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-verified mt-0.5" />
-                      <span className="leading-6">{typeof fact === 'string' ? fact : fact.claim}</span>
+                      <span className="min-w-0 break-words leading-6">{typeof fact === 'string' ? fact : fact.claim}</span>
                     </div>
                   ))}
                 </div>
