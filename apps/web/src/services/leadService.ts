@@ -15,7 +15,7 @@ export interface Lead {
   source: {
     googleMapsUrl: string;
     extractedAt: string;
-    providerTrace: Record<string, string | null | boolean>;
+    providerTrace: Record<string, unknown>;
     validation: { issues: Array<{ field: string; message: string; severity: string }> };
   };
   businessName: string | null;
