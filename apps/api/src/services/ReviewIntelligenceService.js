@@ -48,7 +48,8 @@ function parseReviewTimestamp(review, asOf) {
     const amount = ['a', 'an', 'one'].includes(relative[1].toLowerCase()) ? 1 : Number(relative[1]);
     const unit = relative[2].toLowerCase();
     const multiplier = { minute: 60000, hour: 3600000, day: DAY_MS, week: 7 * DAY_MS, month: 30.4375 * DAY_MS, year: 365.25 * DAY_MS }[unit];
-    return new Date(asOf.getTime() - amount * multiplier);
+    const collectedAt = validDate(review?.collectedAt) || asOf;
+    return new Date(collectedAt.getTime() - amount * multiplier);
   }
   return validDate(raw);
 }
