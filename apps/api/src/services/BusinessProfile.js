@@ -84,6 +84,22 @@ class BusinessProfile {
   }
 
   set(path, value, provenance, confidence, sourceInfo = {}) {
+    // Hard boundary: never persist a Google Maps page dump as a business
+    // address, regardless of which upstream extractor supplied it.
+    if (path === 'location.full_address' || path === 'identity.address') {
+      if (typeof value !== 'string') return false;
+      const address = value.replace(/\\s+/g, ' ').trim();
+      const contaminated = /https?:\\/\\/|google maps url|markdown content|final url:|click to remove|drag to change|nearby restaurants|\\b(search|close|directions|save|send to phone|get app|see photos)\\b/i.test(address);
+      if (address.length < 5 || address.length > 220 || contaminated) {
+        console.warn('[BusinessProfile] Rejected contaminated address candidate', {
+          field: path,
+          provider: sourceInfo?.provider ?? null,
+          length: address.length,
+        });
+        return false;
+      }
+      value = address;
+    }
     const validProvenances = ['identified', 'discovered', 'verified', 'user_provided', 'inferred', 'ai_generated'];
     if (!validProvenances.includes(provenance)) {
       throw new Error(`Invalid provenance: ${provenance}. Must be one of: ${validProvenances.join(', ')}`);
