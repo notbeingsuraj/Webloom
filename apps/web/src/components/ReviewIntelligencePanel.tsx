@@ -1,8 +1,8 @@
 import { Activity, AlertTriangle, Clock3, MessageSquareText, TrendingDown, TrendingUp } from 'lucide-react';
 
 type ReviewIntelligence = {
-  sample?: { collected?: number; dated?: number; rated?: number; coverageDays?: number; firstReviewAt?: string | null; lastReviewAt?: string | null };
-  reputation?: { sampleAverageRating?: number | null; sentiment?: string; ratingDistribution?: Record<string, number> };
+  sample?: { collected?: number; rawCollected?: number; duplicatesRemoved?: number; dated?: number; rated?: number; coverageDays?: number; firstReviewAt?: string | null; lastReviewAt?: string | null };
+  reputation?: { sampleAverageRating?: number | null; sentiment?: string; ratingDistribution?: Record<string, number>; overallRating?: number | null; sampleVsSnapshotDelta?: number | null; overallReviewCount?: number | null; sampleCoverageRatio?: number | null };
   activity?: { sampleReviewsPerWeek?: number | null; peakReviewPostingHour?: { hour: number; reviews: number } | null; peakReviewPostingWeekday?: { day: number; reviews: number } | null; weeklySeries?: Array<{ week: string; reviews: number; averageRating: number | null }> };
   trend?: { ratingSlopePerWeek?: number | null; direction?: string };
   forecast?: { next30Days: number; next90Days: number; confidence: string; warning: string } | null;
@@ -37,7 +37,7 @@ export default function ReviewIntelligencePanel({ data }: { data?: ReviewIntelli
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border border-border bg-card p-4"><p className="wl-eyebrow">Sample rating</p><p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{average != null ? average + '/5' : '—'}</p><p className="mt-1 text-xs text-muted-foreground">{sample.rated || 0} dated, rated reviews</p></div>
+        <div className="rounded-xl border border-border bg-card p-4"><p className="wl-eyebrow">Sample rating</p><p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{average != null ? average + '/5' : '—'}</p><p className="mt-1 text-xs text-muted-foreground">{sample.rated || 0} dated, rated reviews</p><p className="mt-1 text-xs text-muted-foreground">{data.reputation?.overallRating != null ? 'Aggregate rating: ' + data.reputation.overallRating + '/5' : 'Aggregate rating unavailable'}{data.reputation?.sampleVsSnapshotDelta != null ? ' · sample delta ' + (data.reputation.sampleVsSnapshotDelta > 0 ? '+' : '') + data.reputation.sampleVsSnapshotDelta : ''}</p></div>
         <div className="rounded-xl border border-border bg-card p-4"><p className="wl-eyebrow">Dated sample</p><p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{sample.dated || 0}</p><p className="mt-1 text-xs text-muted-foreground">{sample.coverageDays || 0} days of observed coverage</p></div>
         <div className="rounded-xl border border-border bg-card p-4"><p className="wl-eyebrow">Sample activity rate</p><p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{data.activity?.sampleReviewsPerWeek ?? '—'}</p><p className="mt-1 text-xs text-muted-foreground">Scraped sample reviews per week</p></div>
         <div className="rounded-xl border border-border bg-card p-4"><p className="wl-eyebrow">Rating trend</p><p className="mt-2 flex items-center gap-2 text-lg font-semibold text-foreground"><TrendIcon className="h-5 w-5" />{trend || 'insufficient data'}</p><p className="mt-1 text-xs text-muted-foreground">Weekly regression over dated sample</p></div>
