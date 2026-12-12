@@ -425,7 +425,7 @@ export default function NewLead() {
   };
 
   const headerTitle = isProcessing
-    ? 'Processing lead'
+    ? 'Processing business audit'
     : isHardTimedOut
     ? 'Analysis timed out'
     : isFailed
@@ -501,7 +501,7 @@ export default function NewLead() {
 
             <div className="grid gap-5 md:grid-cols-2">
               <label className="block">
-                <span className="mb-2 block text-sm font-medium text-foreground">Lead name</span>
+                <span className="mb-2 block text-sm font-medium text-foreground">Business name (optional)</span>
                 <input
                   type="text"
                   className={input}
@@ -566,7 +566,7 @@ export default function NewLead() {
                   Still working — this analysis can take a few minutes
                 </div>
                 <div className="mt-1">
-                  The analysis performs provider extraction, source reconciliation, AI enrichment, a website audit, and opportunity scoring. Please keep this tab open.
+                  The audit gathers business evidence, reconciles sources, enriches available intelligence, evaluates digital presence and prepares growth and risk insights. Please keep this tab open.
                 </div>
               </div>
             ) : isFailed ? (
