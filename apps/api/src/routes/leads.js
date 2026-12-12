@@ -235,6 +235,7 @@ router.post('/', async (req, res, next) => {
       source: {
         googleMapsUrl,
         extractedAt: extractedData.metadata?.extractedAt || new Date().toISOString(),
+        providerTrace: extractionTrace || {},
       },
       // P1.5: Business identity comes from canonical projection.
       businessName: canonical.identity.name,
@@ -278,6 +279,29 @@ router.post('/', async (req, res, next) => {
         brandDNA,
         audit,
         brandStrategyStatus,
+        auditStatus,
+        enrichmentStatus: brandStrategyStatus === 'ok' && auditStatus === 'ok' ? 'complete' : 'partial',
+        scrapeStats: {
+          source: extractionTrace?.googleMapsScraper || 'fallback_extraction',
+          rating: canonical.reputation.rating ?? null,
+          reviewCount: canonical.reputation.reviewCount ?? null,
+          reviewSamples: Array.isArray(canonical.reputation.reviews) ? canonical.reputation.reviews.length : 0,
+          hasPhone: Boolean(canonical.identity.phone),
+          hasWebsite: Boolean(canonical.identity.website),
+          hasAddress: Boolean(canonical.identity.address),
+          hasHours: Boolean(canonical.business.hours && Object.keys(canonical.business.hours).length),
+          availableFields: [
+            canonical.identity.name,
+            canonical.business.category,
+            canonical.identity.address,
+            canonical.identity.phone,
+            canonical.identity.website,
+            canonical.reputation.rating,
+            canonical.reputation.reviewCount,
+            canonical.business.hours,
+          ].filter((value) => value !== null && value !== undefined && value !== '').length,
+          totalFields: 8,
+        },
         extractedAt: new Date().toISOString(),
       },
       // opportunityScore: audit.overallScore is a 0-10 scale (mean of 0-10
