@@ -37,9 +37,9 @@ export default function LeadsList() {
       <div className="rounded-[30px] border border-[#E5E5EA] bg-white p-6 shadow-[0_18px_50px_rgba(17,17,17,0.03)]">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.18em] text-[#6E6E73]">Leads</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.06em] text-[#111111]">All Prospects</h1>
-            <p className="mt-2 text-sm text-[#6E6E73]">{pagination?.total || 0} total leads</p>
+            <p className="text-[11px] uppercase tracking-[0.18em] text-[#6E6E73]">Business portfolio</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.06em] text-[#111111]">All Businesses</h1>
+            <p className="mt-2 text-sm text-[#6E6E73]">{pagination?.total || 0} businesses in your workspace</p>
           </div>
           <Link to="/leads/new">
             <Button variant="primary" leadingIcon={<Search className="h-4 w-4" />}>
@@ -114,7 +114,7 @@ export default function LeadsList() {
               ))
             ) : (
               <div className="px-6 py-12 text-center">
-                <p className="text-lg font-medium text-[#111111]">No leads found.</p>
+                <p className="text-lg font-medium text-[#111111]">No businesses found.</p>
                 <p className="mt-2 text-sm text-[#6E6E73]">
                   {search || statusFilter !== 'all' 
                     ? 'Try adjusting your search or filters.'
