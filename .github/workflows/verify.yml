@@ -6,6 +6,9 @@ on:
       - main
       - feat/local-first-intelligence
       - fix/**
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: write
