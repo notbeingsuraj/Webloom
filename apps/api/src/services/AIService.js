@@ -171,6 +171,7 @@ class AIService {
     maxTokens = 4000,
     systemPrompt = null,
     operation = null,
+    totalBudgetMs = null,
   }) {
     if (!prompt || typeof prompt !== 'string') {
       throw new AIError({
@@ -194,7 +195,10 @@ class AIService {
     const attempts = [];
     const startedAt = Date.now();
     // One wall-clock budget for the entire chain: every provider, every retry.
-    const deadline = startedAt + (this.aiConfig.maxTotalMs || this.aiConfig.timeoutMs);
+    const requestedBudget = Number.isFinite(totalBudgetMs) && totalBudgetMs > 0
+      ? totalBudgetMs
+      : (this.aiConfig.maxTotalMs || this.aiConfig.timeoutMs);
+    const deadline = startedAt + requestedBudget;
     let fallbackCount = 0;
 
     for (let index = 0; index < chain.length; index += 1) {
@@ -249,7 +253,7 @@ class AIService {
             category: AI_ERROR_CATEGORY.TIMEOUT,
             provider: provider.name,
             model: targetModel,
-            message: `Total AI budget of ${this.aiConfig.maxTotalMs}ms exhausted before trying ${provider.label}`,
+            message: `Total AI budget of ${requestedBudget}ms exhausted before trying ${provider.label}`,
             retryCount,
           });
           attempts.push({
