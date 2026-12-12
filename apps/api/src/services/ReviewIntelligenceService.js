@@ -70,8 +70,8 @@ function round(value, places = 2) {
 
 export function analyzeReviews(reviews = [], options = {}) {
   const asOf = validDate(options.asOf) || new Date();
-  const overallRating = Number.isFinite(Number(options.overallRating)) ? Number(options.overallRating) : null;
-  const overallReviewCount = Number.isFinite(Number(options.overallReviewCount)) ? Number(options.overallReviewCount) : null;
+  const overallRating = options.overallRating != null && Number.isFinite(Number(options.overallRating)) ? Number(options.overallRating) : null;
+  const overallReviewCount = options.overallReviewCount != null && Number.isFinite(Number(options.overallReviewCount)) ? Number(options.overallReviewCount) : null;
   const rawReviews = Array.isArray(reviews) ? reviews : [];
   // The upstream scraper can expose overlapping `reviews` and `reviewsExtended` arrays.
   // Deduplicate before calculating rates or sentiment so duplicated records cannot inflate results.
