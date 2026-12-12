@@ -130,10 +130,11 @@ export function normalizeBrandStrategy(raw, canonical, context = {}) {
     },
     competitiveAdvantages: (Array.isArray(raw.competitiveAdvantages) ? raw.competitiveAdvantages : [])
       .map((advantage) => {
-        const evidence = asText(advantage?.evidence);
+        const item = typeof advantage === 'string' ? { advantage } : (advantage || {});
+        const evidence = asText(item.evidence);
         const knownFacts = (context.evidence?.facts || []).map((fact) => String(fact).toLowerCase());
         const grounded = Boolean(evidence && evidence.length >= 12 && knownFacts.some((fact) => fact.includes(evidence.toLowerCase())));
-        return { ...advantage, verified: advantage?.verified === true && grounded };
+        return { ...item, verified: item.verified === true && grounded };
       }),
     // Only preserve model-labelled verified trust signals when they match an
     // independently verified input observation. A model cannot certify itself.
