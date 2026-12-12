@@ -1,5 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
-import Dashboard from './pages/Dashboard';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import NewLead from './pages/NewLead';
 import LeadDetail from './pages/LeadDetail';
 import IntelligenceDashboard from './pages/IntelligenceDashboard';
@@ -22,7 +21,7 @@ function App() {
         <Route path="/" element={<Layout />}>
           <Route index element={<ErrorBoundary label="Intelligence Overview"><IntelligenceDashboard /></ErrorBoundary>} />
           <Route path="intelligence" element={<ErrorBoundary label="Market Intelligence"><IntelligenceDashboard /></ErrorBoundary>} />
-          <Route path="crm" element={<ErrorBoundary label="Legacy Business Workspace"><Dashboard /></ErrorBoundary>} />
+          <Route path="crm" element={<Navigate to="/leads" replace />} />
           <Route path="leads" element={<ErrorBoundary label="Business Portfolio"><LeadsList /></ErrorBoundary>} />
           <Route path="leads/new" element={<ErrorBoundary label="New Business Audit"><NewLead /></ErrorBoundary>} />
           <Route path="leads/:id" element={<ErrorBoundary label="Business Workspace"><LeadDetail /></ErrorBoundary>} />
