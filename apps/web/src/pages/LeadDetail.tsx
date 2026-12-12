@@ -167,10 +167,10 @@ export default function LeadDetail() {
     return facts.filter((fact: any) => {
       const claim = typeof fact === 'string' ? fact : fact?.claim;
       if (typeof claim !== 'string' || !claim.trim()) return false;
-      if (/^address\\s*:/i.test(claim)) {
-        return isCleanAddress(claim.replace(/^address\\s*:/i, '').trim());
+      if (/^address\s*:/i.test(claim)) {
+        return isCleanAddress(claim.replace(/^address\s*:/i, '').trim());
       }
-      return !/https?:\\/\\/|markdown content|google maps url|click to remove|drag to change/i.test(claim);
+      return !/https?:\/\/|markdown content|google maps url|click to remove|drag to change/i.test(claim);
     }).slice(0, 8);
   }, [lead?.analysis?.metrics?.facts]);
 
