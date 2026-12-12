@@ -313,6 +313,67 @@ export default function LeadDetail() {
       {currentTab === 'Overview' && (
         <>
           <OpportunityInsights lead={lead} />
+          {lead?.analysis?.enrichmentStatus === 'partial' && (
+            <section className="wl-card border border-warning/30 p-6" aria-label="Basic scrape results">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="wl-eyebrow">Basic scrape available</p>
+                  <h2 className="mt-1 font-display text-xl font-bold tracking-[-0.04em] text-foreground">Business data recovered</h2>
+                  <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+                    AI enrichment did not complete. Webloom saved the available source data instead of discarding the lead.
+                    Treat missing fields as unavailable, not as negative business signals.
+                  </p>
+                </div>
+                <span className="rounded-full border border-warning/30 bg-warning/10 px-3 py-1 text-xs font-semibold text-warning-foreground">
+                  AI enrichment partial
+                </span>
+              </div>
+              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-xl border border-border bg-card p-4">
+                  <p className="wl-eyebrow">Google rating</p>
+                  <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+                    {lead?.businessData?.rating != null ? `${lead.businessData.rating}/5` : '—'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border bg-card p-4">
+                  <p className="wl-eyebrow">Reviews</p>
+                  <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+                    {lead?.businessData?.reviewCount != null ? lead.businessData.reviewCount.toLocaleString() : '—'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border bg-card p-4">
+                  <p className="wl-eyebrow">Review samples</p>
+                  <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+                    {lead?.businessData?.reviews?.length ?? 0}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-border bg-card p-4">
+                  <p className="wl-eyebrow">Fields recovered</p>
+                  <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+                    {lead?.analysis?.scrapeStats?.availableFields ?? 0}/{lead?.analysis?.scrapeStats?.totalFields ?? 8}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2 text-xs">
+                {[
+                  ['Phone', !!lead?.contact?.phone],
+                  ['Website', !!lead?.contact?.website],
+                  ['Address', !!lead?.location?.address],
+                  ['Opening hours', !!lead?.businessData?.openingHours],
+                  ['Category', !!lead?.businessCategory],
+                ].map(([label, available]) => (
+                  <span key={String(label)} className={`rounded-full px-3 py-1.5 ${available ? 'bg-verified/10 text-verified' : 'bg-secondary text-muted-foreground'}`}>
+                    {available ? '✓' : '–'} {label}
+                  </span>
+                ))}
+              </div>
+              <p className="mt-4 text-xs text-muted-foreground">
+                Scraper status: {lead?.source?.providerTrace?.googleMapsScraper || 'fallback extraction'}
+                {' · '}Brand DNA: {lead?.analysis?.brandStrategyStatus || 'not attempted'}
+                {' · '}Digital audit: {lead?.analysis?.auditStatus || 'not attempted'}
+              </p>
+            </section>
+          )}
           <div className="grid gap-6 xl:grid-cols-[1.03fr_0.97fr]">
           <div className="space-y-6">
             {/* Business profile — color-coded evidence fields */}
