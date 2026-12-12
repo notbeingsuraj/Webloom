@@ -409,7 +409,7 @@ class AIService {
             continue;
           }
 
-          const retryableStructuredFailure = aiError.httpStatus == null && [AI_ERROR_CATEGORY.QUOTA_EXHAUSTED, AI_ERROR_CATEGORY.INVALID_OUTPUT].includes(aiError.category);
+          const retryableStructuredFailure = aiError.httpStatus == null && [AI_ERROR_CATEGORY.QUOTA_EXHAUSTED, AI_ERROR_CATEGORY.INVALID_RESPONSE, AI_ERROR_CATEGORY.INVALID_SCHEMA].includes(aiError.category);
           const canRetry = (aiError.retryable || retryableStructuredFailure) && attemptIndex < maxAttempts;
           if (canRetry) {
             const wait = this.backoffMs(aiError, retryCount);
