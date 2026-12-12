@@ -38,3 +38,11 @@ test('different structured hours remain a real, inspectable conflict', () => {
 
   assert.equal(profile.getConflicts('hours', { onlyUnresolved: true }).length, 1);
 });
+
+test('blank high-provenance placeholders do not block later populated evidence', () => {
+  const profile = new BusinessProfile();
+  profile.set('identity.categories', '', 'verified', 1);
+  profile.set('identity.categories', 'Confectionery store', 'ai_generated', 0.5);
+
+  assert.deepEqual(profile.get('identity.categories'), ['Confectionery store']);
+});
