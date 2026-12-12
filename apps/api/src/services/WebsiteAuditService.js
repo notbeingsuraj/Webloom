@@ -205,7 +205,7 @@ function stableSiteKey(url) {
 export async function crawlWebsite(input, options = {}) {
   const maxPages = Math.max(1, Math.min(25, Number(options.maxPages) || 10));
   const concurrency = Math.max(1, Math.min(3, Number(options.concurrency) || 2));
-  const root = await validatePublicTarget(input);
+  const root = await validatePublicTarget(input, options.resolver || dns.lookup);
   const origin = root.url.origin;
   const fetcher = options.fetcher || ((url) => fetchPublicHtml(url, { allowedOrigin: origin }));
   const queue = [{ url: root.url.toString(), depth: 0, sourceUrl: null }];
@@ -276,8 +276,8 @@ export async function crawlWebsite(input, options = {}) {
   return snapshot;
 }
 
-export async function listWebsiteAuditHistory(input, limit = 20) {
-  const target = await validatePublicTarget(input);
+export async function listWebsiteAuditHistory(input, limit = 20, resolver = dns.lookup) {
+  const target = await validatePublicTarget(input, resolver);
   await localStore.initialize();
   const key = stableSiteKey(target.url.origin);
   const records = await localStore.listJSON('website-audits/' + key);

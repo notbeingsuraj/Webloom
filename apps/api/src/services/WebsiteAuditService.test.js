@@ -23,16 +23,18 @@ test('bounded crawler follows only same-origin HTML links and persists snapshots
   'https://example.com/about':'<html><head><title>About Page Title</title><meta name="robots" content="noindex"></head><body>About</body></html>'
  };
  try {
-  const snapshot=await crawlWebsite('https://example.com/',{maxPages:5,fetcher:async(url)=>{if(!htmls[url])throw Object.assign(new Error('missing'),{code:'NOT_FOUND',statusCode:404});return {finalUrl:url,statusCode:200,headers:{'content-type':'text/html'},body:htmls[url]};}});
+  const resolver=async()=>[{address:'93.184.216.34',family:4}];
+  const snapshot=await crawlWebsite('https://example.com/',{maxPages:5,resolver,fetcher:async(url)=>{if(!htmls[url])throw Object.assign(new Error('missing'),{code:'NOT_FOUND',statusCode:404});return {finalUrl:url,statusCode:200,headers:{'content-type':'text/html'},body:htmls[url]};}});
   assert.equal(snapshot.summary.pagesVisited,2);assert.equal(snapshot.summary.noindexPages,1);assert.equal(snapshot.pages.length,2);
-  const history=await listWebsiteAuditHistory('https://example.com/');
+  const history=await listWebsiteAuditHistory('https://example.com/',20,resolver);
   assert.equal(history[0].snapshotId,snapshot.snapshotId);
  } finally { localStore.root=original?path.resolve(original):path.resolve(process.cwd(),'data'); await fs.rm(root,{recursive:true,force:true}); }
 });
 test('crawler never follows a redirect outside the original site origin',async()=>{
  const root=await fs.mkdtemp(path.join(os.tmpdir(),'webloom-crawl-'));const {localStore}=await import('../storage/LocalFileStore.js');const previous=localStore.root;localStore.root=root;
  try {
-  const snapshot=await crawlWebsite('https://example.com/',{maxPages:3,fetcher:async()=>({finalUrl:'https://attacker.test/redirected',statusCode:200,headers:{'content-type':'text/html'},body:'<html></html>'})});
+  const resolver=async()=>[{address:'93.184.216.34',family:4}];
+  const snapshot=await crawlWebsite('https://example.com/',{maxPages:3,resolver,fetcher:async()=>({finalUrl:'https://attacker.test/redirected',statusCode:200,headers:{'content-type':'text/html'},body:'<html></html>'})});
   assert.equal(snapshot.summary.pagesVisited,0);assert.equal(snapshot.skipped[0].reason,'redirected_outside_site_origin');
  } finally {localStore.root=previous;await fs.rm(root,{recursive:true,force:true});}
 });
