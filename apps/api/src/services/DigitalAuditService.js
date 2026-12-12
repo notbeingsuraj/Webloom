@@ -36,7 +36,7 @@ class DigitalAuditService {
       // Use reasoning model for analysis
       const auditResults = await AIService.generate({
         prompt,
-        model: 'reasoning',
+        model: 'audit',
         schema: true,
         temperature: 0.5, // Lower temperature for consistent scoring
         maxTokens: 3500,
