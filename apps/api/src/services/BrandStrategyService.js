@@ -58,7 +58,7 @@ class BrandStrategyService {
           maxTokens: attempt === 1 ? 2600 : 1800,
           // Keep brand strategy bounded: extraction and deterministic review analytics
           // must remain usable even when the NVIDIA reasoning endpoint is slow.
-          totalBudgetMs: attempt === 1 ? 30000 : 20000,
+          totalBudgetMs: attempt === 1 ? 18000 : 12000,
           systemPrompt,
         });
 
@@ -106,11 +106,24 @@ class BrandStrategyService {
         } catch (telemetryError) {
           console.warn('[BrandStrategy] Failed-call telemetry write failed:', telemetryError?.message || 'unknown error');
         }
-        throw error;
+        // A provider outage must not erase the entire Business DNA panel.
+        // Return a clearly labelled, evidence-constrained baseline so the lead
+        // remains useful while the AI-generated strategy can be retried later.
+        return this.buildDeterministicFallback(context, canonical, normalizedBusinessData, {
+          latency: Date.now() - startTime,
+          generationAttempts,
+          reason: String(safeMessage).slice(0, 240),
+        });
       }
     }
 
-    if (!brandStrategy) throw generationError || new Error('Business DNA generation returned no usable result');
+    if (!brandStrategy) {
+      return this.buildDeterministicFallback(context, canonical, normalizedBusinessData, {
+        latency: Date.now() - startTime,
+        generationAttempts,
+        reason: 'AI returned no usable Business DNA result',
+      });
+    }
 
     const latency = Date.now() - startTime;
     try {
@@ -135,6 +148,110 @@ class BrandStrategyService {
         version: 'v2',
         latency,
         generationAttempts,
+        sourceDataQuality: this.assessDataQuality(normalizedBusinessData),
+      },
+    };
+  }
+
+  buildDeterministicFallback(context, canonical, normalizedBusinessData, { latency = 0, generationAttempts = 0, reason = 'AI unavailable' } = {}) {
+    const business = context.business || {};
+    const name = business.name || canonical.identity.name || 'This business';
+    const category = business.category || canonical.business.category || 'local business';
+    const city = business.city || canonical.identity.addressComponents?.city || 'its local market';
+    const knownServices = Array.isArray(business.services) ? business.services : [];
+    const serviceItems = knownServices.map((service) => ({
+      service,
+      description: 'Listed in the available business profile.',
+      verified: true,
+    }));
+    const hasWebsite = Boolean(business.website);
+    const rating = context.reputation?.rating;
+    const reviewCount = context.reputation?.reviewCount;
+
+    return {
+      businessIdentity: {
+        name,
+        category,
+        subcategory: null,
+        businessModel: 'B2C (category-based inference)',
+        stage: 'unknown',
+        essence: `${name} is a ${category} business serving customers in ${city}.`,
+      },
+      audience: {
+        primary: {
+          segment: `People in ${city} actively looking for ${category} products or services.`,
+          demographics: { ageRange: null, income: null, location: city },
+          psychographics: { values: ['relevance', 'quality', 'convenience'], lifestyle: null },
+          confidence: 0.35,
+        },
+        secondary: [],
+      },
+      customerIntent: [{ intent: `Compare and enquire about ${category} offerings.`, urgency: 'medium', frequency: 'as_needed' }],
+      painPoints: [
+        { pain: 'Unclear product or service information before contacting the business.', severity: 'medium', source: 'inferred' },
+        { pain: 'Difficulty comparing options, availability, and value.', severity: 'medium', source: 'inferred' },
+      ],
+      purchaseTriggers: [
+        { trigger: 'Clear product or service details and transparent enquiry path.', type: 'practical', strength: 'moderate' },
+      ],
+      services: {
+        core: serviceItems,
+        highValue: [],
+        suggested: knownServices.length ? [] : [{ service: `Publish a clear ${category} catalogue`, rationale: 'The available profile does not contain a verified service list.', confidence: 0.35 }],
+      },
+      competitiveAdvantages: [],
+      trustSignals: [],
+      brandPersonality: {
+        primary: ['reliable', 'helpful', 'clear'],
+        secondary: ['approachable'],
+        avoid: ['unsupported superlatives', 'unverified superiority claims'],
+        archetype: null,
+      },
+      toneOfVoice: {
+        characteristics: ['clear', 'informative', 'professional'],
+        doUse: ['specific product details', 'plain explanations', 'verifiable claims'],
+        dontUse: ['guaranteed outcomes', 'unsubstantiated claims'],
+        formality: 'professional',
+      },
+      visualDirection: {
+        mood: 'Clean, product-led, and easy to navigate.',
+        colorPalette: { primary: 'neutral charcoal', secondary: 'warm white', reasoning: 'A restrained palette keeps attention on products and business information.' },
+        imagery: { style: 'authentic product and storefront photography', subjects: ['actual products', 'store interior', 'real business location'], avoid: ['generic stock imagery presented as the business'] },
+        typography: { style: 'modern', reasoning: 'Prioritise legibility and clear product information.' },
+      },
+      positioning: {
+        statement: `For customers in ${city} looking for ${category}, ${name} is a local business offering its listed products and services. Specific differentiators require further evidence.`,
+        differentiation: 'Not established from the available evidence.',
+        pricePosition: 'unknown',
+        marketPosition: 'unknown',
+      },
+      websiteObjectives: [
+        { objective: 'Make products, services, location, and contact details easy to find.', priority: 'primary', metrics: ['enquiry clicks', 'contact conversions'] },
+        { objective: 'Present verifiable reputation and business information.', priority: 'secondary', metrics: ['engagement with trust information'] },
+      ],
+      conversionStrategy: {
+        primaryCTA: { action: 'contact_business', text: 'Enquire now', reasoning: 'A direct enquiry is appropriate when inventory and pricing are not confirmed.', placement: ['header', 'product or service sections', 'contact section'] },
+        secondaryCTA: { action: 'view_location', text: 'Get directions', reasoning: 'Supports customers evaluating a local business.' },
+        microConversions: [{ action: 'view_products_or_services', purpose: 'Help visitors assess relevance before enquiring.' }],
+      },
+      strategicRecommendations: [
+        { recommendation: 'Publish a structured catalogue with current descriptions, availability, and pricing where appropriate.', category: 'digital', impact: 'high', effort: 'medium' },
+        { recommendation: 'Make phone, address, opening hours, and enquiry actions consistent across public profiles.', category: 'marketing', impact: 'medium', effort: 'low' },
+        ...(hasWebsite ? [] : [{ recommendation: 'Create a mobile-friendly website that presents the catalogue and captures enquiries.', category: 'digital', impact: 'high', effort: 'medium' }]),
+        ...(rating != null && reviewCount != null ? [{ recommendation: `Show the observed rating (${rating}/5 across ${reviewCount} aggregate reviews) with its source and retrieval date.`, category: 'marketing', impact: 'medium', effort: 'low' }] : []),
+      ],
+      confidence: {
+        overall: 0.35,
+        notes: 'Deterministic fallback generated from available business facts. Audience and strategy suggestions are hypotheses, not AI-validated findings.',
+      },
+      metadata: {
+        generatedAt: new Date().toISOString(),
+        version: 'v2',
+        mode: 'deterministic_fallback',
+        degraded: true,
+        latency,
+        generationAttempts,
+        fallbackReason: reason,
         sourceDataQuality: this.assessDataQuality(normalizedBusinessData),
       },
     };
