@@ -153,8 +153,9 @@ export class LocalGoogleMapsScraperAdapter {
       queries: [placeUrl],
       config: { depth: 1, concurrency: 1, maxResults: 1, ...options },
     });
+    // Empty acquisition is not an exception: independent fallback sources must run.
     if (!result.businesses.length) {
-      throw new Error('Google Maps scraper completed but returned no business records for this place URL');
+      return { ...result, status: 'no_results', warning: 'Scraper completed successfully but returned no matching business records' };
     }
     return result;
   }

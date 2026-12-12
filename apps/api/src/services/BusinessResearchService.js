@@ -626,7 +626,9 @@ class BusinessResearchService {
           }
         }
         
-        providerTrace.googleMapsScraper = scraperResults ? 'ok' : 'no_results';
+        providerTrace.googleMapsScraper = scraperResults?.businesses?.length ? 'ok' : 'no_results';
+        if (scraperResults?.status === 'no_results') providerTrace.googleMapsScraperWarning = scraperResults.warning || 'No matching records returned';
+        providerTrace.googleMapsScraperStats = { returned: Array.isArray(scraperResults?.businesses) ? scraperResults.businesses.length : 0, source: scraperResults?.source || 'native_cli' };
         
         if (scraperResults && scraperResults.businesses && scraperResults.businesses.length > 0) {
           // Normalize all results with provenance tracking
