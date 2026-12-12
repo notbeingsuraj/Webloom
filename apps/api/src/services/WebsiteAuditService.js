@@ -2,6 +2,8 @@ import dns from 'node:dns/promises';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
+import { createHash, randomUUID } from 'node:crypto';
+import { localStore } from '../storage/LocalFileStore.js';
 
 const MAX_BYTES = 1500000;
 const TIMEOUT_MS = 8000;
@@ -104,7 +106,8 @@ export function analyzeWebsiteHtml(html,finalUrl,headers={}) {
     finding('viewport','Mobile viewport','high',viewport?'pass':'fail',viewport?'Viewport meta tag is present.':'Viewport meta tag is missing.','Add a responsive viewport meta tag.'),
     finding('h1','Primary heading','medium',h1===1?'pass':h1===0?'fail':'warning',h1+' H1 elements found.','Use one clear primary H1 that describes the page.'),
     finding('images-alt','Image alternative text','medium',missingAlt===0?'pass':'warning',missingAlt+' of '+images.length+' images have no alt attribute or an empty alt value.','Add meaningful alt text to informative images; use empty alt only for decorative images.'),
-    finding('canonical','Canonical URL','low',canonical?'pass':'warning',canonical?'Canonical URL is set to '+canonical+'.':'No canonical link was found.','Add a canonical URL when duplicate or parameterized page variants exist.'),
+    finding('canonical','Canonical URL','low',canonical?(canonicalExternal?'warning':'pass'):'warning',canonical?'Canonical URL is set to '+canonical+'.':'No canonical link was found.','Add a canonical URL when duplicate or parameterized page variants exist; keep it on the intended canonical host.'),
+    finding('indexability','Search indexability','high',noindex?'fail':'pass',noindex?'A noindex directive was detected.':robotsContent||xRobots?'No noindex directive was detected in the available robots signals.':'No noindex directive was detected.','Remove noindex only if this page is intended to appear in search results.'),
     finding('structured-data','Structured data','medium',jsonLd?'pass':'warning',jsonLd?'JSON-LD structured data is present.':'No JSON-LD structured data was found.','Add accurate Schema.org JSON-LD appropriate to the business and page.'),
     finding('language','Document language','low',lang?'pass':'warning',lang?'Document language is "'+lang+'".':'The HTML element has no lang attribute.','Set the correct lang attribute on the HTML element.'),
     finding('mixed-content','Mixed content','high',mixed?'fail':'pass',mixed?'HTTP resources were referenced by an HTTPS page.':'No obvious HTTP subresources were detected.','Load all page assets over HTTPS.'),
@@ -124,7 +127,7 @@ export function analyzeWebsiteHtml(html,finalUrl,headers={}) {
     summary:{passed:checks.filter(x=>x.status==='pass').length,warnings:checks.filter(x=>x.status==='warning').length,failed:checks.filter(x=>x.status==='fail').length,total:checks.length},
     findings:checks,
     limitations:['Only the initial HTML response was inspected; linked pages and assets were not crawled.','JavaScript-rendered content may not be represented in the received HTML.','Performance, Core Web Vitals, accessibility conformance and search rankings were not measured.','Security header checks are configuration signals, not a penetration test.'],
-    metadata:{auditedAt:new Date().toISOString(),version:'1.0.0',contentLength:Buffer.byteLength(source),title,descriptionPresent:Boolean(description),hasViewport:viewport,h1Count:h1,imageCount:images.length,imagesMissingAlt:missingAlt,linkCount:links.length,emptyLinkCount:emptyLinks,hasCanonical:Boolean(canonical),hasJsonLd:jsonLd,lang:lang||null,mixedContent:mixed}
+    metadata:{auditedAt:new Date().toISOString(),version:'1.0.0',contentLength:Buffer.byteLength(source),title,descriptionPresent:Boolean(description),hasViewport:viewport,h1Count:h1,imageCount:images.length,imagesMissingAlt:missingAlt,linkCount:links.length,emptyLinkCount:emptyLinks,hasCanonical:Boolean(canonical),hasJsonLd:jsonLd,lang:lang||null,mixedContent:mixed,noindex,robotsMeta:robotsContent||null,xRobotsTag:xRobots||null,canonicalExternal}
   };
 }
 class WebsiteAuditService {
@@ -135,4 +138,109 @@ class WebsiteAuditService {
   }
 }
 export {fetchPublicHtml};
+
+function extractInternalLinks(html, baseUrl) {
+  const links = [];
+  const tags = String(html || '').match(/<a\b[^>]*>/gi) || [];
+  const base = new URL(baseUrl);
+  for (const tag of tags) {
+    const href = attr(tag, 'href');
+    if (!href || /^(mailto:|tel:|javascript:|data:)/i.test(href)) continue;
+    try {
+      const url = new URL(href, base);
+      if (!['http:', 'https:'].includes(url.protocol) || url.origin !== base.origin) continue;
+      url.hash = '';
+      if (url.port || url.username || url.password) continue;
+      if (url.pathname.toLowerCase().match(/\.(?:pdf|jpg|jpeg|png|gif|webp|svg|zip|mp4|mp3|css|js|woff2?)$/)) continue;
+      links.push(url.toString());
+    } catch {}
+  }
+  return [...new Set(links)];
+}
+
+function stableSiteKey(url) {
+  return createHash('sha256').update(new URL(url).origin).digest('hex');
+}
+
+export async function crawlWebsite(input, options = {}) {
+  const maxPages = Math.max(1, Math.min(25, Number(options.maxPages) || 10));
+  const concurrency = Math.max(1, Math.min(3, Number(options.concurrency) || 2));
+  const fetcher = options.fetcher || fetchPublicHtml;
+  const root = await validatePublicTarget(input);
+  const origin = root.url.origin;
+  const queue = [{ url: root.url.toString(), depth: 0, sourceUrl: null }];
+  const queued = new Set([root.url.toString()]);
+  const pages = [];
+  const brokenLinks = [];
+  const skipped = [];
+  const workers = Array.from({ length: concurrency }, async () => {
+    while (queue.length && pages.length < maxPages) {
+      const item = queue.shift();
+      if (!item) return;
+      try {
+        const response = await fetcher(item.url);
+        const final = new URL(response.finalUrl);
+        if (final.origin !== origin) {
+          skipped.push({ url: item.url, reason: 'redirected_outside_site_origin' });
+          continue;
+        }
+        const audit = analyzeWebsiteHtml(response.body, response.finalUrl, { ...response.headers, statusCode: response.statusCode });
+        const page = { url: response.finalUrl, depth: item.depth, sourceUrl: item.sourceUrl, statusCode: response.statusCode, score: audit.score, summary: audit.summary, findings: audit.findings, metadata: audit.metadata };
+        pages.push(page);
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          brokenLinks.push({ sourceUrl: item.sourceUrl, url: item.url, statusCode: response.statusCode, reason: 'non_success_http_status' });
+        }
+        if (item.depth < 2) {
+          for (const link of extractInternalLinks(response.body, response.finalUrl)) {
+            if (queued.has(link)) continue;
+            queued.add(link);
+            if (queued.size > maxPages) { skipped.push({ url: link, reason: 'page_limit_reached' }); continue; }
+            queue.push({ url: link, depth: item.depth + 1, sourceUrl: response.finalUrl });
+          }
+        }
+      } catch (error) {
+        brokenLinks.push({ sourceUrl: item.sourceUrl, url: item.url, statusCode: error.statusCode || null, reason: error.code || 'fetch_failed' });
+        pages.push({ url: item.url, depth: item.depth, sourceUrl: item.sourceUrl, status: 'fetch_failed', errorCode: error.code || 'FETCH_FAILED' });
+      }
+    }
+  });
+  await Promise.all(workers);
+  const snapshot = {
+    snapshotId: randomUUID(),
+    siteOrigin: origin,
+    auditedAt: new Date().toISOString(),
+    crawlConfig: { maxPages, concurrency, maxDepth: 2 },
+    summary: {
+      pagesVisited: pages.length,
+      pagesWithFetchErrors: pages.filter(p => p.status === 'fetch_failed').length,
+      brokenLinks: brokenLinks.length,
+      skippedUrls: skipped.length,
+      averagePageScore: pages.filter(p => Number.isFinite(p.score)).length
+        ? Math.round(pages.filter(p => Number.isFinite(p.score)).reduce((sum,p)=>sum+p.score,0) / pages.filter(p=>Number.isFinite(p.score)).length)
+        : null,
+      noindexPages: pages.filter(p => p.metadata?.noindex).length,
+    },
+    pages,
+    brokenLinks,
+    skipped,
+    limitations: [
+      'Crawls same-origin HTML links only, to depth 2, with a hard page cap.',
+      'Does not crawl external links, images, scripts, stylesheets or downloadable documents.',
+      'A successful HTTP response does not prove a page is useful or indexable; robots.txt and search-engine directives can change crawler behaviour.',
+      'No browser rendering, Core Web Vitals, or WCAG conformance testing is performed.',
+    ],
+  };
+  await localStore.initialize();
+  const key = stableSiteKey(origin);
+  await localStore.writeJSON('website-audits/' + key + '/' + snapshot.snapshotId + '.json', snapshot);
+  return snapshot;
+}
+
+export async function listWebsiteAuditHistory(input, limit = 20) {
+  const target = await validatePublicTarget(input);
+  await localStore.initialize();
+  const key = stableSiteKey(target.url.origin);
+  const records = await localStore.listJSON('website-audits/' + key);
+  return records.sort((a,b)=>String(b.auditedAt).localeCompare(String(a.auditedAt))).slice(0,Math.max(1,Math.min(50,Number(limit)||20)));
+}
 export default new WebsiteAuditService();
