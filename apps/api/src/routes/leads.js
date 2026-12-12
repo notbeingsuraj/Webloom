@@ -236,6 +236,7 @@ router.post('/', async (req, res, next) => {
       audit = await DigitalAuditService.auditDigitalPresence(businessData);
       markPhase('digital_audit');
     } catch (auditError) {
+      markPhase('digital_audit');
       const safeMsg = auditError?.safeMessage || auditError?.message || 'unknown';
       console.error('[leads] Digital audit failed (non-fatal, extraction preserved):', safeMsg);
       auditStatus = 'failed';
