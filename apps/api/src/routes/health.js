@@ -84,9 +84,9 @@ router.get('/ai', async (req, res) => {
     });
   } catch (error) {
     console.error('[health/ai] Error:', error);
-    res.status(500).json({
+    res.status(error.statusCode || 500).json({
       success: false,
-      error: 'health_check_failed',
+      error: error.statusCode === 404 ? 'provider_not_found' : 'health_check_failed',
       message: error.message,
     });
   }
@@ -110,9 +110,9 @@ router.get('/ai/diagnose', async (req, res) => {
     const health = await aiService.diagnoseProvider(provider);
     res.json({ success: true, data: health });
   } catch (error) {
-    res.status(500).json({
+    res.status(error.statusCode || 500).json({
       success: false,
-      error: 'diagnostic_failed',
+      error: error.statusCode === 404 ? 'provider_not_found' : 'diagnostic_failed',
       message: error.message,
     });
   }
@@ -124,7 +124,8 @@ router.get('/ai/diagnose', async (req, res) => {
  */
 router.get('/ai/capabilities', async (req, res) => {
   try {
-    const capabilities = aiService.orchestrator.capabilityRouter._policies;
+    const orchestrator = await aiService.getOrchestrator();
+    const capabilities = orchestrator.capabilityRouter._policies;
     res.json({ success: true, data: capabilities });
   } catch (error) {
     res.status(500).json({
@@ -142,11 +143,13 @@ router.get('/ai/capabilities', async (req, res) => {
 router.get('/ai/costs', async (req, res) => {
   try {
     const period = req.query.period || 'monthly';
-    const summary = aiService.getCostSummary(period);
-    const projection = aiService.getCostProjection();
-    const budget = aiService.getBudgetStatus();
-    const byCapability = aiService.getCostByCapability();
-    const byProvider = aiService.getCostByProvider();
+    const [summary, projection, budget, byCapability, byProvider] = await Promise.all([
+      aiService.getCostSummary(period),
+      aiService.getCostProjection(),
+      aiService.getBudgetStatus(),
+      aiService.getCostByCapability(),
+      aiService.getCostByProvider(),
+    ]);
 
     res.json({
       success: true,
@@ -174,7 +177,7 @@ router.get('/ai/costs', async (req, res) => {
  */
 router.get('/ai/budget', async (req, res) => {
   try {
-    const budget = aiService.getBudgetStatus();
+    const budget = await aiService.getBudgetStatus();
     res.json({ success: true, data: budget });
   } catch (error) {
     res.status(500).json({
