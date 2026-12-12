@@ -64,8 +64,8 @@ export function buildBrandStrategyContext(data, canonical) {
   while (JSON.stringify(context).length > 18000 && context.evidence.facts.length) {
     context.evidence.facts.pop();
   }
-  while (JSON.stringify(context).length > 18000 && context.evidence.trustSignals.length) {
-    context.evidence.trustSignals.pop();
+  while (JSON.stringify(context).length > 18000 && context.evidence.verifiedTrustSignals.length) {
+    context.evidence.verifiedTrustSignals.pop();
   }
   while (JSON.stringify(context).length > 18000 && context.reputation.themes.length) {
     context.reputation.themes.pop();
