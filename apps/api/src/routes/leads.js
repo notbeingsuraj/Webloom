@@ -182,12 +182,17 @@ router.post('/', async (req, res, next) => {
     // documented graceful-degradation behavior in routes/business.js.
     let brandDNA = null;
     let brandStrategyStatus = 'not_attempted';
+    let brandStrategyError = null;
     try {
       brandDNA = await BrandStrategyService.generateBrandDNA(businessData);
       brandStrategyStatus = 'ok';
     } catch (brandError) {
-      const safeMsg = brandError?.safeMessage || brandError?.message || 'unknown';
-      console.error('[leads] Brand DNA generation failed (non-fatal, extraction preserved):', safeMsg);
+      const safeMsg = String(brandError?.safeMessage || brandError?.message || 'Business DNA generation failed').slice(0, 240);
+      brandStrategyError = {
+        category: brandError?.category || brandError?.attempts?.at?.(-1)?.error || 'GENERATION_FAILED',
+        message: safeMsg,
+      };
+      console.error('[leads] Brand DNA generation failed (extraction preserved):', brandStrategyError);
       brandStrategyStatus = 'failed';
       brandDNA = null;
     }
@@ -279,6 +284,7 @@ router.post('/', async (req, res, next) => {
         brandDNA,
         audit,
         brandStrategyStatus,
+        brandStrategyError,
         auditStatus,
         enrichmentStatus: extractionTrace?.aiEnrichment !== false && brandStrategyStatus === 'ok' && auditStatus === 'ok' ? 'complete' : 'partial',
         scrapeStats: {
@@ -564,12 +570,17 @@ router.post('/:id/brand-dna', async (req, res, next) => {
     // Regenerate brand DNA (optional enrichment; failure is non-fatal).
     let brandDNA = null;
     let brandStrategyStatus = 'not_attempted';
+    let brandStrategyError = null;
     try {
       brandDNA = await BrandStrategyService.generateBrandDNA(businessData);
       brandStrategyStatus = 'ok';
     } catch (brandError) {
-      const safeMsg = brandError?.safeMessage || brandError?.message || 'unknown';
-      console.error('[leads] Refresh: brand DNA regeneration failed (non-fatal):', safeMsg);
+      const safeMsg = String(brandError?.safeMessage || brandError?.message || 'Business DNA generation failed').slice(0, 240);
+      brandStrategyError = {
+        category: brandError?.category || brandError?.attempts?.at?.(-1)?.error || 'GENERATION_FAILED',
+        message: safeMsg,
+      };
+      console.error('[leads] Refresh: brand DNA regeneration failed:', brandStrategyError);
       brandStrategyStatus = 'failed';
       brandDNA = null;
     }
@@ -595,6 +606,7 @@ router.post('/:id/brand-dna', async (req, res, next) => {
     // Persist the refreshed analysis onto the lead.
     lead.analysis.brandDNA = brandDNA;
     lead.analysis.brandStrategyStatus = brandStrategyStatus;
+    lead.analysis.brandStrategyError = brandStrategyError;
     lead.analysis.audit = audit;
     lead.analysis.refreshedAt = new Date().toISOString();
     lead.contact = {
