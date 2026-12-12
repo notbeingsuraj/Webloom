@@ -767,7 +767,7 @@ export async function extractWithAIFallback({ evidenceText = null, sourceUrl = n
   try {
     result = await AIService.generate({
       prompt,
-      model: 'reasoning',
+      model: 'extraction',
       schema,
       temperature: 0,
       maxTokens: 1600,
