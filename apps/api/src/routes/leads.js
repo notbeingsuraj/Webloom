@@ -194,7 +194,7 @@ router.post('/', async (req, res, next) => {
     let brandStrategyError = null;
     try {
       brandDNA = await BrandStrategyService.generateBrandDNA(businessData);
-      brandStrategyStatus = 'ok';
+      brandStrategyStatus = brandDNA?.metadata?.mode === 'deterministic_fallback' ? 'degraded' : 'ok';
     } catch (brandError) {
       const safeMsg = String(brandError?.safeMessage || brandError?.message || 'Business DNA generation failed').slice(0, 240);
       brandStrategyError = {
