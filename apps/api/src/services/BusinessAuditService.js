@@ -161,15 +161,16 @@ export function buildBusinessAudit(lead, options = {}) {
   const declineRiskScore = clamp(weightedRisk);
   const opportunitySignals = buildGrowthOpportunities(lead, data, factors);
   const serviceList = Array.isArray(data.profile.services) ? data.profile.services : Array.isArray(lead.businessData?.services) ? lead.businessData.services : [];
+  const identifiedOpportunities = opportunitySignals.filter((item) => item.classification !== 'data_gap');
   const growthScoreFactors = [
-    { name: 'Identified improvement levers', score: Math.min(40, opportunitySignals.filter((item) => item.classification !== 'data_gap').length * 15), maximum: 40, evidence: opportunitySignals.filter((item) => item.classification !== 'data_gap').map((item) => item.title) },
-    { name: 'Reputation strength', score: data.rating !== null && data.rating >= 4.2 ? 20 : 0, maximum: 20, evidence: data.rating !== null ? [`Observed rating: ${data.rating}/5.`] : ['No public rating available.'] },
-    { name: 'Review evidence depth', score: data.reviewCount !== null && data.reviewCount >= 50 ? 15 : data.reviewCount !== null && data.reviewCount >= 20 ? 10 : 0, maximum: 15, evidence: data.reviewCount !== null ? [`Observed review count: ${data.reviewCount}.`] : ['No review count available.'] },
-    { name: 'Service information coverage', score: serviceList.length >= 3 ? 10 : serviceList.length > 0 ? 5 : 0, maximum: 10, evidence: serviceList.length ? [`${serviceList.length} services recorded.`] : ['No service list recorded.'] },
+    { name: 'Identified improvement levers', score: identifiedOpportunities.length ? Math.min(40, identifiedOpportunities.length * 15) : null, maximum: 40, observed: identifiedOpportunities.length > 0, evidence: identifiedOpportunities.length ? identifiedOpportunities.map((item) => item.title) : ['No independently evidenced improvement lever is available yet.'] },
+    { name: 'Reputation strength', score: data.rating !== null ? (data.rating >= 4.2 ? 20 : 0) : null, maximum: 20, observed: data.rating !== null, evidence: data.rating !== null ? [`Observed rating: ${data.rating}/5.`] : ['Public rating is unknown.'] },
+    { name: 'Review evidence depth', score: data.reviewCount !== null ? (data.reviewCount >= 50 ? 15 : data.reviewCount >= 20 ? 10 : 0) : null, maximum: 15, observed: data.reviewCount !== null, evidence: data.reviewCount !== null ? [`Observed review count: ${data.reviewCount}.`] : ['Review count is unknown.'] },
+    { name: 'Service information coverage', score: serviceList.length ? (serviceList.length >= 3 ? 10 : 5) : null, maximum: 10, observed: serviceList.length > 0, evidence: serviceList.length ? [`${serviceList.length} services recorded.`] : ['Service information is unavailable.'] },
     { name: 'Digital channel foundation', score: data.website ? 15 : data.websiteKnownMissing ? 5 : null, maximum: 15, observed: Boolean(data.website || data.websiteKnownMissing), evidence: [data.website ? 'Website URL recorded in the saved profile.' : data.websiteKnownMissing ? 'A source explicitly confirmed that no website was found.' : 'Website status is unknown; no penalty is applied for missing data.'] },
   ];
   const growthPotentialScore = clamp(growthScoreFactors.reduce((sum, item) => sum + (item.score ?? 0), 0));
-  const growthEvidenceCoverage = Math.round((growthScoreFactors.filter((item) => item.observed !== false && item.score !== null).reduce((sum, item) => sum + item.maximum, 0) / 100) * 100);
+  const growthEvidenceCoverage = Math.round((growthScoreFactors.filter((item) => item.observed === true).reduce((sum, item) => sum + item.maximum, 0) / 100) * 100);
   const evidenceCount = data.facts.length + data.reviews.length + data.themes.length + factors.reduce((sum, item) => sum + item.evidence.length, 0);
   const confidence = evidenceCount >= 12 && profileCompleteness >= 70 ? 'medium' : 'low';
   const limitations = [
