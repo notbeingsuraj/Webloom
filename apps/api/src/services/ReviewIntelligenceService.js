@@ -70,7 +70,19 @@ function round(value, places = 2) {
 
 export function analyzeReviews(reviews = [], options = {}) {
   const asOf = validDate(options.asOf) || new Date();
-  const safeReviews = Array.isArray(reviews) ? reviews : [];
+  const overallRating = Number.isFinite(Number(options.overallRating)) ? Number(options.overallRating) : null;
+  const overallReviewCount = Number.isFinite(Number(options.overallReviewCount)) ? Number(options.overallReviewCount) : null;
+  const rawReviews = Array.isArray(reviews) ? reviews : [];
+  // The upstream scraper can expose overlapping `reviews` and `reviewsExtended` arrays.
+  // Deduplicate before calculating rates or sentiment so duplicated records cannot inflate results.
+  const seenReviewKeys = new Set();
+  const safeReviews = rawReviews.filter((review) => {
+    const key = [review?.author || review?.user || '', review?.rating ?? '', review?.date ?? review?.timestamp ?? '', review?.text || review?.content || '']
+      .map((part) => String(part).trim().toLowerCase()).join('|');
+    if (seenReviewKeys.has(key)) return false;
+    seenReviewKeys.add(key);
+    return true;
+  });
   const dated = safeReviews.map((review) => {
     const date = parseReviewTimestamp(review, asOf);
     const rating = Number(review?.rating);
@@ -150,12 +162,21 @@ export function analyzeReviews(reviews = [], options = {}) {
     : averageRating >= 3.7 ? 'positive'
     : averageRating >= 3 ? 'mixed'
     : 'negative';
+  const sampleVsSnapshotDelta = averageRating != null && overallRating != null
+    ? round(averageRating - overallRating, 2) : null;
+  const sampleCoverageRatio = overallReviewCount > 0
+    ? round(safeReviews.length / overallReviewCount, 4) : null;
 
   const insights = [];
   if (averageRating != null) insights.push({
     audience: 'investor', type: 'reputation', priority: averageRating < 3.5 ? 'high' : 'medium',
     finding: `Dated review sample averages ${averageRating}/5 across ${ratings.length} rated reviews.`,
     implication: averageRating < 3.5 ? 'Reputation risk warrants diligence before underwriting.' : 'Review sentiment is a customer-trust signal, not proof of financial performance.',
+  });
+  if (sampleVsSnapshotDelta != null && Math.abs(sampleVsSnapshotDelta) >= 0.5) insights.push({
+    audience: 'investor', type: 'reputation_momentum', priority: 'high',
+    finding: `Dated sample rating is ${Math.abs(sampleVsSnapshotDelta)} points ${sampleVsSnapshotDelta > 0 ? 'above' : 'below'} the current aggregate rating.`,
+    implication: sampleVsSnapshotDelta < 0 ? 'Potential recent reputation deterioration. Validate against a larger review history and operational records.' : 'Potential recent reputation improvement. Confirm the pattern persists before treating it as a durable advantage.',
   });
   const negativeTopics = topicCounts.filter((topic) => topic.negative > 0).sort((a, b) => b.negative - a.negative).slice(0, 3);
   if (negativeTopics.length) insights.push({
@@ -180,6 +201,8 @@ export function analyzeReviews(reviews = [], options = {}) {
     methodology: 'Deterministic calculations over dated scraped review samples; no AI-generated numeric estimates.',
     sample: {
       collected: safeReviews.length,
+      rawCollected: rawReviews.length,
+      duplicatesRemoved: rawReviews.length - safeReviews.length,
       dated: dated.length,
       rated: ratings.length,
       coverageDays: round(spanDays, 1),
@@ -187,7 +210,7 @@ export function analyzeReviews(reviews = [], options = {}) {
       lastReviewAt: lastAt == null ? null : new Date(lastAt).toISOString(),
       isRepresentativeSample: false,
     },
-    reputation: { sampleAverageRating: averageRating, sentiment: sentimentLabel, ratingDistribution: distribution },
+    reputation: { sampleAverageRating: averageRating, sentiment: sentimentLabel, ratingDistribution: distribution, overallRating, sampleVsSnapshotDelta, overallReviewCount, sampleCoverageRatio },
     activity: { sampleReviewsPerWeek, peakReviewPostingHour, peakReviewPostingWeekday, weeklySeries: buckets },
     trend: { ratingSlopePerWeek, direction: ratingSlopePerWeek == null ? 'insufficient_data' : ratingSlopePerWeek > 0.03 ? 'improving' : ratingSlopePerWeek < -0.03 ? 'declining' : 'stable' },
     forecast: activityForecast,
