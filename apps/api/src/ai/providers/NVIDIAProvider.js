@@ -17,13 +17,13 @@ export class NVIDIAProvider extends OpenAICompatibleProvider {
         apiKey,
         model: model ?? 'nvidia/nemotron-3-ultra-550b-a55b',
         baseUrl: baseUrl ?? 'https://integrate.api.nvidia.com/v1',
-        timeoutMs: timeoutMs ?? 60000,
+        timeoutMs: timeoutMs ?? 90000,
         requiresApiKey: true,
         operationModels: {
           reasoning: reasoningModel ?? 'nvidia/nemotron-3-ultra-550b-a55b',
         },
       },
-      defaultTimeoutMs: timeoutMs ?? 60000,
+      defaultTimeoutMs: timeoutMs ?? 90000,
       probeMaxTokens: 6000,
     });
   }
@@ -135,6 +135,19 @@ export class NVIDIAProvider extends OpenAICompatibleProvider {
     }
 
     return null; // Let base class handle
+  }
+
+  /**
+   * Nemotron 3 Ultra defaults to high-effort reasoning. That is wasteful for
+   * schema-shaped business analysis and can consume the request budget before
+   * it emits usable JSON. NVIDIA documents reasoning_effort=none for this API.
+   */
+  buildBody(options) {
+    const body = super.buildBody(options);
+    if ((options.model ?? this.getModel('default')).includes('nemotron')) {
+      body.reasoning_effort = 'none';
+    }
+    return body;
   }
 
   /**
