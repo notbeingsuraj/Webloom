@@ -105,7 +105,7 @@ export const config = {
         timeoutMs: parseInt(process.env.NVIDIA_TIMEOUT_MS) || 90000,
         // Per-operation model overrides
         operationModels: {
-          extraction: process.env.NVIDIA_EXTRACTION_MODEL || null,
+          extraction: process.env.NVIDIA_EXTRACTION_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b',
           // Brand and audit are structured business-analysis tasks. Use the
           // current lightweight NVIDIA model by default instead of routing
           // every operation through the 550B Ultra model.
@@ -311,8 +311,8 @@ export const config = {
   },
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   extraction: {
-    timeout: parseInt(process.env.EXTRACTION_TIMEOUT_MS) || 15000,
-    maxRetries: parseInt(process.env.EXTRACTION_MAX_RETRIES) || 2,
+    timeout: parseInt(process.env.EXTRACTION_TIMEOUT_MS) || 10000,
+    maxRetries: parseInt(process.env.EXTRACTION_MAX_RETRIES) || 1,
     userAgent: 'Webloom/1.0 (+https://webloom.dev)',
   },
   googleMapsScraper: {
@@ -321,7 +321,7 @@ export const config = {
     timeoutMs: parseInt(process.env.GOOGLE_MAPS_SCRAPER_TIMEOUT_MS) || 45000,
     // Hard cap for one direct /place/ acquisition. A slow scraper must not hold
     // the entire lead-analysis request open for several minutes.
-    singleBusinessTimeoutMs: parseInt(process.env.GOOGLE_MAPS_SCRAPER_SINGLE_TIMEOUT_MS) || 45000,
+    singleBusinessTimeoutMs: parseInt(process.env.GOOGLE_MAPS_SCRAPER_SINGLE_TIMEOUT_MS) || 30000,
     fastMode: process.env.GOOGLE_MAPS_SCRAPER_FAST_MODE !== 'false',
     concurrency: parseInt(process.env.GOOGLE_MAPS_SCRAPER_CONCURRENCY) || 2,
     maxResults: parseInt(process.env.GOOGLE_MAPS_SCRAPER_MAX_RESULTS) || 100,
