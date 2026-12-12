@@ -1026,30 +1026,43 @@ Rules:
     let aiProvenance = null;
 
     try {
-      pageData = await this.fetchPage(cidFetchUrl || googleMapsUrl);
-      
+      const fetchUrl = cidFetchUrl || googleMapsUrl;
+      let directMetadata = null;
+      try {
+        pageData = await this.fetchPage(fetchUrl);
+      } catch (proxyError) {
+        // A proxy timeout is not the end of acquisition. The previous flow
+        // attempted direct Google HTML only when Jina returned an empty 200;
+        // network errors/timeouts skipped that fallback entirely.
+        console.warn('[BusinessDataExtractor] Proxy fetch failed; trying direct Google Maps HTML:', proxyError.message);
+        directMetadata = await this.extractFromDirectGoogleMapsHtml(fetchUrl);
+        if (!directMetadata || this.isEmptyAcquisitionPage(directMetadata, fetchUrl)) {
+          throw proxyError;
+        }
+        pageData = { url: fetchUrl, html: '', status: 200, directMetadata };
+        acquisitionMethod = 'direct_google_maps';
+      }
+
       if (pageData.status >= 400) {
         throw new Error(`Failed to retrieve page: HTTP ${pageData.status}`);
       }
 
-      // Extract metadata from HTML
-      metadata = this.extractMetadata(pageData.html);
+      // Reuse direct metadata when the proxy failed instead of overwriting it
+      // with an empty metadata object created from the synthetic fallback page.
+      metadata = pageData.directMetadata || this.extractMetadata(pageData.html);
       metadata.sourceUrl = pageData.url;
 
-      // When fetching via the CID page (r.jina.ai-rendered markdown), extract
-      // deterministic fields directly — the page is static, so phone/address/
-      // rating/hours are recoverable without an AI call.
-      if (cidFetchUrl) {
-        const cidFields = this.extractFieldsFromCidMarkdown(pageData.html);
-        metadata.extractedFields = cidFields;
+      // CID markdown is deterministic and should be parsed without an AI call.
+      if (cidFetchUrl && !metadata.extractedFields) {
+        metadata.extractedFields = this.extractFieldsFromCidMarkdown(pageData.html);
       }
 
-      // If Jina AI didn't return enough business evidence, try direct HTML extraction
-      let directMetadata = null;
-      if (this.isEmptyAcquisitionPage(metadata, pageData.url)) {
+      // If Jina returned an empty page (rather than timing out), use the same
+      // bounded direct-HTML fallback.
+      if (!pageData.directMetadata && this.isEmptyAcquisitionPage(metadata, pageData.url)) {
         console.log('[BusinessDataExtractor] Jina AI returned empty page, attempting direct Google Maps HTML extraction...');
-        directMetadata = await this.extractFromDirectGoogleMapsHtml(cidFetchUrl || googleMapsUrl);
-        if (directMetadata && !this.isEmptyAcquisitionPage(directMetadata, cidFetchUrl || googleMapsUrl)) {
+        directMetadata = await this.extractFromDirectGoogleMapsHtml(fetchUrl);
+        if (directMetadata && !this.isEmptyAcquisitionPage(directMetadata, fetchUrl)) {
           console.log('[BusinessDataExtractor] Direct extraction succeeded, using direct metadata');
           metadata = directMetadata;
           acquisitionMethod = 'direct_google_maps';
