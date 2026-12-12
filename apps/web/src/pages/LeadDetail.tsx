@@ -368,7 +368,7 @@ export default function LeadDetail() {
                 ))}
               </div>
               <p className="mt-4 text-xs text-muted-foreground">
-                Scraper status: {lead?.source?.providerTrace?.googleMapsScraper || 'fallback extraction'}
+                Scraper status: {String(lead?.source?.providerTrace?.googleMapsScraper || 'fallback extraction')}
                 {' · '}Brand DNA: {lead?.analysis?.brandStrategyStatus || 'not attempted'}
                 {' · '}Digital audit: {lead?.analysis?.auditStatus || 'not attempted'}
               </p>
