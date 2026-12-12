@@ -27,3 +27,32 @@ test('single-pass scraper arguments support fast mode without extended review cr
   assert.ok(args.includes('30s'));
   assert.ok(!args.includes('-extra-reviews'));
 });
+
+
+test('fast mode receives the required geographic anchor', () => {
+  const adapter = new LocalGoogleMapsScraperAdapter({ binaryPath: process.execPath });
+  const args = adapter._buildArgs('/tmp/input.txt', '/tmp/output.jsonl', {
+    fastMode: true,
+    geo: '30.742218,76.7899795',
+    zoom: 15,
+    radius: 5000,
+  });
+
+  assert.ok(args.includes('-fast-mode'));
+  assert.ok(args.includes('-geo'));
+  assert.ok(args.includes('30.742218,76.7899795'));
+  assert.ok(args.includes('-zoom'));
+  assert.ok(args.includes('15'));
+  assert.ok(args.includes('-radius'));
+  assert.ok(args.includes('5000'));
+});
+
+test('normal detail mode does not require a geographic anchor', () => {
+  const adapter = new LocalGoogleMapsScraperAdapter({ binaryPath: process.execPath });
+  const args = adapter._buildArgs('/tmp/input.txt', '/tmp/output.jsonl', {
+    fastMode: false,
+  });
+
+  assert.ok(!args.includes('-fast-mode'));
+  assert.ok(!args.includes('-geo'));
+});
