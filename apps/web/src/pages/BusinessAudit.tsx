@@ -11,7 +11,7 @@ type Audit = {
   overall: { healthScore: number | null; growthPotentialScore: number; declineRiskScore: number; profileCompleteness: number; confidence: string };
   dimensions: Array<{ name: string; score: number | null; status: string; evidence: string[]; limitations: string[] }>;
   customerIntelligence: { segments: Array<{ name: string; rationale: string; classification: string; confidence: string; signals: string[]; limitations: string[] }>; sentiment: { positive: number | null; neutral: number | null; negative: number | null; sampleSize: number }; themes: string[] };
-  growthIntelligence: { opportunities: Array<{ title: string; rationale: string; impact: string; effort: string; horizon: string; confidence: string; evidence: string[] }>; note: string };
+  growthIntelligence: { scoreFactors: Array<{ name: string; score: number; maximum: number; evidence: string[] }>; scoringMethod: string; opportunities: Array<{ title: string; rationale: string; impact: string; effort: string; horizon: string; confidence: string; evidence: string[] }>; note: string };
   riskIntelligence: { score: number; status: string; signals: Array<{ severity: string; title: string; evidence: string[] }> };
   competitorIntelligence: { status: string; note: string };
   financialIntelligence: { status: string; note: string };
@@ -76,6 +76,7 @@ export default function BusinessAudit() {
 
     <section className="wl-card overflow-hidden">
       <div className="border-b border-border px-5 py-4"><p className="wl-eyebrow">Growth intelligence</p><h2 className="mt-1 text-lg font-semibold">Growth opportunities</h2></div>
+      <div className="space-y-3 border-b border-border p-5"><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Growth score components</p><div className="grid gap-3 sm:grid-cols-2">{audit.growthIntelligence.scoreFactors?.map((factor) => <div key={factor.name} className="rounded-lg bg-secondary/50 p-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-medium">{factor.name}</p><p className="text-xs font-semibold tabular-nums">{factor.score}/{factor.maximum}</p></div><p className="mt-1 text-[11px] leading-5 text-muted-foreground">{factor.evidence.join(' ')}</p></div>)}</div><p className="text-xs leading-5 text-muted-foreground">{audit.growthIntelligence.scoringMethod}</p></div>
       <div className="grid gap-3 p-5 md:grid-cols-2">{audit.growthIntelligence.opportunities.map((item, index) => <article key={index} className="rounded-xl border border-border p-4"><div className="flex items-center gap-2"><TrendingUp className="h-4 w-4 text-emerald-500" /><span className="text-[10px] uppercase tracking-wider text-muted-foreground">{item.horizon} · {item.confidence} confidence</span></div><h3 className="mt-3 text-sm font-semibold">{item.title}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">{item.rationale}</p><p className="mt-3 text-xs text-muted-foreground">Impact: {item.impact.replaceAll('_', ' ')} · Effort: {item.effort}</p><p className="mt-2 text-xs text-muted-foreground">Evidence: {item.evidence.join(' ')}</p></article>)}</div>
     </section>
 
