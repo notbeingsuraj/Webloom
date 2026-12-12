@@ -143,9 +143,9 @@ export default function LeadDetail() {
 
   const isCleanAddress = (value: unknown): value is string => {
     if (typeof value !== 'string') return false;
-    const text = value.replace(/\\s+/g, ' ').trim();
+    const text = value.replace(/\s+/g, ' ').trim();
     if (text.length < 5 || text.length > 220) return false;
-    return !/https?:\\/\\/|google maps url|markdown content|final url:|click to remove|drag to change|nearby restaurants|\\b(search|close|directions|save|send to phone|get app|see photos)\\b/i.test(text);
+    return !/https?:\/\/|google maps url|markdown content|final url:|click to remove|drag to change|nearby restaurants|\b(search|close|directions|save|send to phone|get app|see photos)\b/i.test(text);
   };
 
   const businessAddress = useMemo(() => {
