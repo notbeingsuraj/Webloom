@@ -602,15 +602,21 @@ class BusinessResearchService {
           // retry as a bounded text search using identity hints from that same URL.
           // The normal identity/coordinate matcher below still has final authority,
           // so a nearby similarly named business cannot silently replace the target.
-          scraperResults = await scraperAdapter.scrapeSingleBusiness(sourceUrl, {
-            depth: 2,
-            maxResults: 5,
-            onProgress: (job) => {
-              if (config?.debugBusinessAnalysis) {
-                console.log(`[GoogleMapsScraper] Progress: ${job.progress}%, ${job.completedPlaces}/${job.totalPlaces}`);
-              }
-            },
-          });
+          try {
+            scraperResults = await scraperAdapter.scrapeSingleBusiness(sourceUrl, {
+              depth: 2,
+              maxResults: 5,
+              onProgress: (job) => {
+                if (config?.debugBusinessAnalysis) {
+                  console.log(`[GoogleMapsScraper] Progress: ${job.progress}%, ${job.completedPlaces}/${job.totalPlaces}`);
+                }
+              },
+            });
+          } catch (directScrapeError) {
+            if (!/returned no business records/i.test(directScrapeError?.message || '')) throw directScrapeError;
+            console.warn('[GoogleMapsScraper] Exact place lookup returned no records; trying URL-derived search hints.');
+            scraperResults = { businesses: [], totalCount: 0 };
+          }
 
           if (!scraperResults?.businesses?.length) {
             const searchQuery = hints.query || hints.name;
