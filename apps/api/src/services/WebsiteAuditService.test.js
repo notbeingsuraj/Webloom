@@ -4,7 +4,6 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {analyzeWebsiteHtml,isPublicAddress,validatePublicTarget,crawlWebsite,listWebsiteAuditHistory} from './WebsiteAuditService.js';
-import {LocalFileStore} from '../storage/LocalFileStore.js';
 
 test('blocks loopback, private and reserved IPv4 ranges',()=>{for(const ip of ['127.0.0.1','10.0.0.8','172.16.0.1','192.168.1.1','169.254.169.254','100.64.0.1','224.0.0.1'])assert.equal(isPublicAddress(ip),false,ip);assert.equal(isPublicAddress('8.8.8.8'),true);});
 test('blocks private IPv6 and accepts public IPv6',()=>{for(const ip of ['::1','fc00::1','fd12::1','fe80::1','::ffff:127.0.0.1'])assert.equal(isPublicAddress(ip),false,ip);assert.equal(isPublicAddress('2606:4700:4700::1111'),true);});

@@ -61,14 +61,16 @@ function requestOnce(url,hostname,addresses) {
     request.on('error',reject); request.end();
   });
 }
-async function fetchPublicHtml(input) {
+async function fetchPublicHtml(input, options = {}) {
   let current=input;
   for(let hop=0;hop<=MAX_REDIRECTS;hop++){
     const target=await validatePublicTarget(current);
     const response=await requestOnce(target.url,target.hostname,target.addresses);
     if([301,302,303,307,308].includes(response.statusCode)&&response.location){
       if(hop===MAX_REDIRECTS)throw fail('Website exceeded the redirect limit.',422,'TOO_MANY_REDIRECTS');
-      current=new URL(response.location,target.url).toString(); continue;
+      const nextUrl=new URL(response.location,target.url);
+      if(options.allowedOrigin && nextUrl.origin!==options.allowedOrigin) throw fail('Website redirect left the permitted site origin.',422,'CROSS_ORIGIN_REDIRECT');
+      current=nextUrl.toString(); continue;
     }
     const type=String(response.headers['content-type']||'').toLowerCase();
     if(!type.includes('text/html')&&!type.includes('application/xhtml+xml'))throw fail('The target did not return an HTML page.',422,'NOT_HTML');
@@ -165,9 +167,9 @@ function stableSiteKey(url) {
 export async function crawlWebsite(input, options = {}) {
   const maxPages = Math.max(1, Math.min(25, Number(options.maxPages) || 10));
   const concurrency = Math.max(1, Math.min(3, Number(options.concurrency) || 2));
-  const fetcher = options.fetcher || fetchPublicHtml;
   const root = await validatePublicTarget(input);
   const origin = root.url.origin;
+  const fetcher = options.fetcher || ((url) => fetchPublicHtml(url, { allowedOrigin: origin }));
   const queue = [{ url: root.url.toString(), depth: 0, sourceUrl: null }];
   const queued = new Set([root.url.toString()]);
   const pages = [];
