@@ -1,37 +1,40 @@
 /**
- * Scraping Module — Google Maps Scraper Integration
- * 
- * Exports all scraping components for the Webloom pipeline.
+ * Scraping Module — local-first Google Maps scraper integration.
+ * The official gosom CLI is executed as a native process; no Docker/API worker.
  */
-
-import { GoogleMapsScraperAdapter } from './GoogleMapsScraperAdapter.js';
+import LocalGoogleMapsScraperAdapter from './LocalGoogleMapsScraperAdapter.js';
 import { ScrapingJobManager } from './ScrapingJobManager.js';
 import { ScrapingResultNormalizer } from './ScrapingResultNormalizer.js';
 import { ScrapingHealthMonitor } from './ScrapingHealthMonitor.js';
 import { GoogleMapsUrlParser } from './GoogleMapsUrlParser.js';
-import { 
-  SCRAPING_JOB_STATUS, 
-  SCRAPING_ERROR_CODES, 
-  ScrapingError, 
-  ScrapingJobError, 
-  ScrapingValidationError 
+import {
+  SCRAPING_JOB_STATUS,
+  SCRAPING_ERROR_CODES,
+  ScrapingError,
+  ScrapingJobError,
+  ScrapingValidationError,
 } from './ScrapingErrors.js';
 
-export { 
-  GoogleMapsScraperAdapter, 
-  ScrapingJobManager, 
-  ScrapingResultNormalizer, 
-  ScrapingHealthMonitor, 
+// Keep the existing import name so the research pipeline uses the native CLI.
+const GoogleMapsScraperAdapter = LocalGoogleMapsScraperAdapter;
+
+export {
+  GoogleMapsScraperAdapter,
+  LocalGoogleMapsScraperAdapter,
+  ScrapingJobManager,
+  ScrapingResultNormalizer,
+  ScrapingHealthMonitor,
   GoogleMapsUrlParser,
-  SCRAPING_JOB_STATUS, 
-  SCRAPING_ERROR_CODES, 
-  ScrapingError, 
-  ScrapingJobError, 
-  ScrapingValidationError 
+  SCRAPING_JOB_STATUS,
+  SCRAPING_ERROR_CODES,
+  ScrapingError,
+  ScrapingJobError,
+  ScrapingValidationError,
 };
 
 export default {
   GoogleMapsScraperAdapter,
+  LocalGoogleMapsScraperAdapter,
   ScrapingJobManager,
   ScrapingResultNormalizer,
   ScrapingHealthMonitor,
