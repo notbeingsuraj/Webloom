@@ -621,6 +621,12 @@ export default function StrategyIntelligence() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            {dna?.metadata?.generationMode === 'evidence_fallback' && (
+              <div className="max-w-xs rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-5 text-foreground">
+                <strong className="block">Evidence-based baseline</strong>
+                AI provider was unavailable. These insights are conservative hypotheses, not AI-verified conclusions.
+              </div>
+            )}
             <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-2.5 shadow-sm">
               <div>
                 <p className="wl-eyebrow">Strategy</p>
