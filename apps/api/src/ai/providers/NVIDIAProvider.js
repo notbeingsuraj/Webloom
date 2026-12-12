@@ -9,7 +9,7 @@ import { OpenAICompatibleProvider } from '../../services/ai/providers/OpenAIComp
 import { AIError, AI_ERROR_CATEGORY } from '../../services/ai/AIError.js';
 
 export class NVIDIAProvider extends OpenAICompatibleProvider {
-  constructor({ model = null, timeoutMs = null, apiKey = null, baseUrl = null, reasoningModel = null } = {}) {
+  constructor({ model = null, timeoutMs = null, apiKey = null, baseUrl = null, reasoningModel = null, operationModels = {} } = {}) {
     super({
       name: 'nvidia',
       config: {
@@ -20,7 +20,8 @@ export class NVIDIAProvider extends OpenAICompatibleProvider {
         timeoutMs: timeoutMs ?? 90000,
         requiresApiKey: true,
         operationModels: {
-          reasoning: reasoningModel ?? 'nvidia/nemotron-3-ultra-550b-a55b',
+          ...operationModels,
+          reasoning: operationModels.reasoning ?? reasoningModel ?? 'nvidia/nemotron-3-ultra-550b-a55b',
         },
       },
       defaultTimeoutMs: timeoutMs ?? 90000,
@@ -70,12 +71,11 @@ export class NVIDIAProvider extends OpenAICompatibleProvider {
   }
 
   getModel(operation) {
-    // Nemotron 3 Ultra for reasoning tasks
-    if (operation === 'brand' || operation === 'audit' || operation === 'reasoning') {
-      return this.config.model || 'nvidia/nemotron-3-ultra-550b-a55b';
-    }
-    // Default
-    return this.config.model || 'nvidia/nemotron-3-ultra-550b-a55b';
+    // Honour task-specific NVIDIA models so low-latency business analysis does
+    // not inherit the much larger general-purpose reasoning model.
+    return this.config.operationModels?.[operation]
+      || this.config.model
+      || 'nvidia/nemotron-3-ultra-550b-a55b';
   }
 
   /**
