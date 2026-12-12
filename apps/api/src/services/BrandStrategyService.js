@@ -58,7 +58,7 @@ class BrandStrategyService {
           maxTokens: 1800,
           // Keep brand strategy bounded: extraction and deterministic review analytics
           // must remain usable even when the NVIDIA reasoning endpoint is slow.
-          totalBudgetMs: 8000,
+          totalBudgetMs: 5000,
           systemPrompt,
         });
 
