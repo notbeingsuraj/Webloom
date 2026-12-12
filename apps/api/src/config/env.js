@@ -318,12 +318,18 @@ export const config = {
   googleMapsScraper: {
     enabled: process.env.GOOGLE_MAPS_SCRAPER_ENABLED === 'true',
     baseUrl: process.env.GOOGLE_MAPS_SCRAPER_URL || 'http://localhost:8080',
-    timeoutMs: parseInt(process.env.GOOGLE_MAPS_SCRAPER_TIMEOUT_MS) || 180000,
+    timeoutMs: parseInt(process.env.GOOGLE_MAPS_SCRAPER_TIMEOUT_MS) || 45000,
+    // Hard cap for one direct /place/ acquisition. A slow scraper must not hold
+    // the entire lead-analysis request open for several minutes.
+    singleBusinessTimeoutMs: parseInt(process.env.GOOGLE_MAPS_SCRAPER_SINGLE_TIMEOUT_MS) || 45000,
+    fastMode: process.env.GOOGLE_MAPS_SCRAPER_FAST_MODE !== 'false',
     concurrency: parseInt(process.env.GOOGLE_MAPS_SCRAPER_CONCURRENCY) || 2,
     maxResults: parseInt(process.env.GOOGLE_MAPS_SCRAPER_MAX_RESULTS) || 100,
     jobRetries: parseInt(process.env.GOOGLE_MAPS_SCRAPER_JOB_RETRIES) || 2,
     emailExtraction: process.env.GOOGLE_MAPS_SCRAPER_EMAIL_EXTRACTION === 'true',
-    extraReviews: process.env.GOOGLE_MAPS_SCRAPER_EXTRA_REVIEWS !== 'false',
+    // Extended review crawling is opt-in: it is materially slower and is not
+    // required for the first-pass business profile.
+    extraReviews: process.env.GOOGLE_MAPS_SCRAPER_EXTRA_REVIEWS === 'true',
     binaryPath: process.env.GOOGLE_MAPS_SCRAPER_BIN || null,
     dataDir: process.env.GOOGLE_MAPS_SCRAPER_DATA_DIR || `${process.env.WEBLOOM_DATA_DIR || './data'}/google-maps-scraper`,
   },
