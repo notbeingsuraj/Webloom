@@ -771,7 +771,8 @@ export async function extractWithAIFallback({ evidenceText = null, sourceUrl = n
       schema,
       temperature: 0,
       maxTokens: 1600,
-      totalBudgetMs: 8000,
+      totalBudgetMs: 90000,
+        attemptTimeoutMs: 6000,
       systemPrompt:
         'You extract business fields ONLY when the evidence explicitly contains them. ' +
         'Never invent, infer, or complete values. Use exact evidence snippets. Return strict JSON only.',

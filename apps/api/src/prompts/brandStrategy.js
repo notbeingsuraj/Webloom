@@ -34,11 +34,20 @@ Determine:
 15. Website objectives
 16. Primary CTA
 17. Secondary CTA
+18. Local market demand signals and customer segments
+19. Competitor archetypes and positioning gaps
+20. Evidence-backed opportunity hypotheses and research priorities
 
 CRITICAL RULES:
 - Clearly separate facts from strategic inference
 - Do not fabricate claims
 - Base inferences on actual business data
+- Treat market-level conclusions as hypotheses unless supported by independent market or competitor evidence
+- Never invent TAM, SAM, SOM, market share, competitor names, competitor prices, search volume, growth rates, or local demand statistics
+- Use review volume, rating, review themes, geography, category, and listed services only as observed signals; explain their limitations
+- Distinguish observed signals, category-level inference, and unverified assumptions in every market insight
+- Make recommendations specific, measurable, and ranked by impact and effort
+- If competitor or market datasets are absent, provide competitor archetypes and validation questions rather than fabricated competitor comparisons
 - Mark confidence levels where applicable
 - Return only verified trust signals
 - Use null for unavailable information
@@ -206,6 +215,30 @@ Return strict JSON following this structure:
       "effort": "string (low, medium, high)"
     }
   ],
+  "marketResearch": {
+    "marketScope": {
+      "category": "string or null",
+      "geography": { "city": "string or null", "state": "string or null", "country": "string or null" },
+      "marketSize": "not_estimated unless a credible dataset is supplied",
+      "marketShare": "not_estimated unless a credible dataset is supplied",
+      "scopeNote": "string explaining what the supplied evidence can and cannot establish"
+    },
+    "demandSignals": [
+      { "signal": "string", "observation": "string", "evidence": "string or null", "classification": "observed/inferred", "confidence": "number (0-1)", "businessImplication": "string" }
+    ],
+    "competitorArchetypes": [
+      { "archetype": "competitor type, not an invented company name", "basis": "evidence or clearly labelled category-level inference", "threat": "low/medium/high", "differentiationOpportunity": "string" }
+    ],
+    "positioningGaps": [
+      { "gap": "string", "whyItMatters": "string", "evidenceStatus": "observed/inferred/unverified", "confidence": "number (0-1)" }
+    ],
+    "opportunityHypotheses": [
+      { "opportunity": "specific growth or operational opportunity", "targetSegment": "string", "rationale": "string", "validationMetric": "measurable metric", "effort": "low/medium/high", "potentialImpact": "low/medium/high", "confidence": "number (0-1)" }
+    ],
+    "researchQuestions": ["specific questions that would materially improve the analysis"],
+    "dataGaps": ["missing datasets or facts that prevent stronger conclusions"],
+    "confidence": "number (0-1)"
+  },
   "confidence": {
     "overall": "number (0-1)",
     "notes": "string explaining confidence level"

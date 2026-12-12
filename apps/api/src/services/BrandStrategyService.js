@@ -55,10 +55,11 @@ class BrandStrategyService {
           model: 'reasoning',
           schema: true,
           temperature: 0.2,
-          maxTokens: 1800,
+          maxTokens: 3000,
           // Keep brand strategy bounded: extraction and deterministic review analytics
           // must remain usable even when the NVIDIA reasoning endpoint is slow.
-          totalBudgetMs: 5000,
+          totalBudgetMs: 90000,
+        attemptTimeoutMs: 6000,
           systemPrompt,
         });
 
@@ -233,6 +234,53 @@ class BrandStrategyService {
         primaryCTA: { action: 'contact_business', text: 'Enquire now', reasoning: 'A direct enquiry is appropriate when inventory and pricing are not confirmed.', placement: ['header', 'product or service sections', 'contact section'] },
         secondaryCTA: { action: 'view_location', text: 'Get directions', reasoning: 'Supports customers evaluating a local business.' },
         microConversions: [{ action: 'view_products_or_services', purpose: 'Help visitors assess relevance before enquiring.' }],
+      },
+      marketResearch: {
+        marketScope: {
+          category,
+          geography: { city, state: context.business?.state || null, country: context.business?.country || null },
+          marketSize: 'not_estimated',
+          marketShare: 'not_estimated',
+          scopeNote: 'No independent market-size, competitor, pricing, or search-demand dataset was available.',
+        },
+        demandSignals: [
+          ...(rating != null && reviewCount != null ? [{
+            signal: 'Public review activity',
+            observation: `Observed aggregate rating ${rating}/5 across ${reviewCount} reviews.`,
+            evidence: 'Business profile reputation fields',
+            classification: 'observed',
+            confidence: 0.5,
+            businessImplication: 'Use review themes and review velocity to identify customer priorities; aggregate rating alone does not establish market demand.',
+          }] : []),
+          ...(context.reputation?.themes || []).slice(0, 5).map((theme) => ({
+            signal: 'Customer review theme',
+            observation: String(theme),
+            evidence: 'Available review-theme extraction',
+            classification: 'observed',
+            confidence: 0.35,
+            businessImplication: 'Validate whether this theme is a recurring purchase driver before changing positioning.',
+          })),
+        ],
+        competitorArchetypes: [],
+        positioningGaps: [],
+        opportunityHypotheses: [{
+          opportunity: 'Build a comparable local competitor set and benchmark service breadth, public pricing, reputation, and conversion paths.',
+          targetSegment: `Customers comparing ${category} providers in ${city}`,
+          rationale: 'Competitor-level evidence is currently missing, so differentiation cannot be established reliably.',
+          validationMetric: 'At least five comparable competitors with source-backed fields',
+          effort: 'medium',
+          potentialImpact: 'high',
+          confidence: 0.3,
+        }],
+        researchQuestions: [
+          'Which three to five businesses compete for the same customer and geography?',
+          'What services and price ranges are publicly listed by those competitors?',
+          'Which customer review themes recur across the local competitor set?',
+          'Which acquisition channels generate qualified enquiries?',
+        ],
+        dataGaps: ['Competitor set', 'Current local pricing', 'Search demand and keyword volume', 'Review samples and review velocity', 'Customer conversion data'],
+        confidence: 0.25,
+        status: 'deterministic_research_baseline',
       },
       strategicRecommendations: [
         { recommendation: 'Publish a structured catalogue with current descriptions, availability, and pricing where appropriate.', category: 'digital', impact: 'high', effort: 'medium' },

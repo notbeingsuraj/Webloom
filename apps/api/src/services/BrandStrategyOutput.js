@@ -57,6 +57,25 @@ export function buildBrandStrategyContext(data, canonical) {
       website: asText(identity.website),
       socialProfiles: Object.keys(data?.digitalPresence?.socialProfiles || {}).slice(0, 8),
     },
+    // Explicitly scoped market context. This is a research brief, not a source
+    // of market-size facts; unsupported TAM/share/pricing claims are forbidden.
+    marketContext: {
+      category: asText(business.category),
+      geography: {
+        city: asText(identity.addressComponents?.city),
+        state: asText(identity.addressComponents?.state),
+        country: asText(identity.addressComponents?.country),
+      },
+      observedDemandSignals: {
+        rating: reputation.rating ?? data?.rating ?? rawReputation.rating ?? null,
+        reviewCount: reputation.reviewCount ?? data?.reviewCount ?? rawReputation.reviewCount ?? null,
+        reviewThemes: compactList(rawReputation.themes || data?.reviewThemes, 8),
+        sentiment: rawReputation.sentiment?.label || null,
+      },
+      knownServices: compactList(business.services || data?.services, 20),
+      evidenceFacts: compactList(data?.facts, 20),
+      knownUnknowns: compactList(data?.unknowns, 12),
+    },
   };
 
   // A hard ceiling prevents unusually large source payloads from consuming the
@@ -176,6 +195,32 @@ export function normalizeBrandStrategy(raw, canonical, context = {}) {
       },
     },
     strategicRecommendations: Array.isArray(raw.strategicRecommendations) ? raw.strategicRecommendations : [],
+    marketResearch: raw.marketResearch && typeof raw.marketResearch === 'object'
+      ? {
+          ...raw.marketResearch,
+          demandSignals: Array.isArray(raw.marketResearch.demandSignals) ? raw.marketResearch.demandSignals : [],
+          competitorArchetypes: Array.isArray(raw.marketResearch.competitorArchetypes) ? raw.marketResearch.competitorArchetypes : [],
+          positioningGaps: Array.isArray(raw.marketResearch.positioningGaps) ? raw.marketResearch.positioningGaps : [],
+          opportunityHypotheses: Array.isArray(raw.marketResearch.opportunityHypotheses) ? raw.marketResearch.opportunityHypotheses : [],
+          researchQuestions: Array.isArray(raw.marketResearch.researchQuestions) ? raw.marketResearch.researchQuestions : [],
+          dataGaps: Array.isArray(raw.marketResearch.dataGaps) ? raw.marketResearch.dataGaps : [],
+        }
+      : {
+          marketScope: {
+            category: context.marketContext?.category || null,
+            geography: context.marketContext?.geography || {},
+            marketSize: 'not_estimated',
+            marketShare: 'not_estimated',
+          },
+          demandSignals: [],
+          competitorArchetypes: [],
+          positioningGaps: [],
+          opportunityHypotheses: [],
+          researchQuestions: ['Collect a comparable local competitor set and current pricing before estimating market size or share.'],
+          dataGaps: ['No independent competitor, keyword-volume, pricing, or market-size dataset was supplied.'],
+          confidence: 0.2,
+          status: 'insufficient_external_market_evidence',
+        },
     confidence: {
       ...(raw.confidence && typeof raw.confidence === 'object' ? raw.confidence : {}),
       overall: Number.isFinite(raw.confidence?.overall) && raw.confidence.overall >= 0 && raw.confidence.overall <= 1

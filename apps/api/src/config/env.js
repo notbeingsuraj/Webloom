@@ -32,11 +32,9 @@ export const config = {
     // timeout, but it is still a hard timeout: nothing may hang indefinitely.
     timeoutMs: parseInt(process.env.AI_TIMEOUT_MS) || 30000,
 
-    // Bounded retries per provider, applied only to retryable categories
-    // (timeout / 429 / 5xx / connection). 1 => at most 2 attempts per provider.
-    maxRetries: process.env.AI_MAX_RETRIES != null
-      ? Math.max(0, parseInt(process.env.AI_MAX_RETRIES))
-      : 1,
+    // Maximum 12 retries (13 total attempts) for retryable provider failures.
+    // AIService enforces a per-attempt timeout and a global request deadline.
+    maxRetries: 12,
 
     // Ceiling for one generate() call across EVERY provider and every retry.
     // Without this, three providers x two attempts x timeoutMs can hold a user
@@ -102,7 +100,7 @@ export const config = {
         apiKey: process.env.NVIDIA_API_KEY || null,
         baseUrl: process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1',
         model: process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b',
-        timeoutMs: parseInt(process.env.NVIDIA_TIMEOUT_MS) || 90000,
+        timeoutMs: parseInt(process.env.NVIDIA_TIMEOUT_MS) || 7000,
         // Per-operation model overrides
         operationModels: {
           extraction: process.env.NVIDIA_EXTRACTION_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b',

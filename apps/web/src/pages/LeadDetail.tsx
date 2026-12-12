@@ -820,6 +820,112 @@ export default function LeadDetail() {
         </div>
       )}
 
+      {lead?.analysis?.brandDNA?.marketResearch && (
+        <section className="wl-card p-6">
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="wl-eyebrow">Market & research intelligence</p>
+              <h2 className="mt-1 font-display text-xl font-bold tracking-[-0.04em] text-foreground">Market opportunity analysis</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Evidence-led signals, competitive positioning hypotheses, and the next research steps.
+              </p>
+            </div>
+            <span className="rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground">
+              {lead.analysis.brandDNA.marketResearch.status === 'deterministic_research_baseline'
+                ? 'Evidence baseline'
+                : 'AI-assisted research'}
+            </span>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-xl border border-border bg-secondary/40 p-4">
+              <p className="wl-eyebrow">Market scope</p>
+              <p className="mt-2 text-sm font-semibold text-foreground">
+                {[lead.analysis.brandDNA.marketResearch.marketScope?.category, lead.analysis.brandDNA.marketResearch.marketScope?.geography?.city, lead.analysis.brandDNA.marketResearch.marketScope?.geography?.state].filter(Boolean).join(' · ') || 'Local market not established'}
+              </p>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                Market size: {lead.analysis.brandDNA.marketResearch.marketScope?.marketSize || 'Not estimated'} · Market share: {lead.analysis.brandDNA.marketResearch.marketScope?.marketShare || 'Not estimated'}
+              </p>
+              {lead.analysis.brandDNA.marketResearch.marketScope?.scopeNote && (
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">{lead.analysis.brandDNA.marketResearch.marketScope.scopeNote}</p>
+              )}
+            </div>
+            <div className="rounded-xl border border-border p-4">
+              <p className="wl-eyebrow">Demand signals</p>
+              {lead.analysis.brandDNA.marketResearch.demandSignals?.length ? (
+                <ul className="mt-3 space-y-3">
+                  {lead.analysis.brandDNA.marketResearch.demandSignals.slice(0, 5).map((signal: { signal?: string; observation?: string; classification?: string; businessImplication?: string }, i: number) => (
+                    <li key={i}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-foreground">{signal.signal || 'Market signal'}</span>
+                        <span className="rounded-full border border-border px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">{signal.classification || 'unclassified'}</span>
+                      </div>
+                      <p className="mt-1 text-sm text-foreground">{signal.observation}</p>
+                      {signal.businessImplication && <p className="mt-1 text-xs leading-5 text-muted-foreground">{signal.businessImplication}</p>}
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-2 text-sm text-muted-foreground">No verified demand signals were available in this run.</p>}
+            </div>
+            <div className="rounded-xl border border-border p-4">
+              <p className="wl-eyebrow">Competitor landscape</p>
+              {lead.analysis.brandDNA.marketResearch.competitorArchetypes?.length ? (
+                <ul className="mt-3 space-y-2">
+                  {lead.analysis.brandDNA.marketResearch.competitorArchetypes.slice(0, 5).map((item: { archetype?: string; basis?: string; threat?: string; differentiationOpportunity?: string }, i: number) => (
+                    <li key={i} className="border-b border-border/70 pb-2 last:border-0">
+                      <p className="text-sm font-semibold text-foreground">{item.archetype || 'Competitor archetype'} <span className="font-normal text-muted-foreground">· {item.threat || 'threat unscored'}</span></p>
+                      {item.basis && <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.basis}</p>}
+                      {item.differentiationOpportunity && <p className="mt-1 text-xs leading-5 text-foreground">Opportunity: {item.differentiationOpportunity}</p>}
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-2 text-sm text-muted-foreground">No comparable competitor dataset was available. Competitor names and market share are not guessed.</p>}
+            </div>
+            <div className="rounded-xl border border-border p-4">
+              <p className="wl-eyebrow">Positioning gaps</p>
+              {lead.analysis.brandDNA.marketResearch.positioningGaps?.length ? (
+                <ul className="mt-3 space-y-2">
+                  {lead.analysis.brandDNA.marketResearch.positioningGaps.slice(0, 5).map((gap: { gap?: string; whyItMatters?: string; evidenceStatus?: string }, i: number) => (
+                    <li key={i}>
+                      <p className="text-sm font-semibold text-foreground">{gap.gap}</p>
+                      {gap.whyItMatters && <p className="mt-1 text-xs leading-5 text-muted-foreground">{gap.whyItMatters}</p>}
+                      {gap.evidenceStatus && <p className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground">Evidence: {gap.evidenceStatus}</p>}
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-2 text-sm text-muted-foreground">Positioning gaps need competitor and customer evidence before they can be confirmed.</p>}
+            </div>
+            <div className="rounded-xl border border-border p-4 lg:col-span-2">
+              <p className="wl-eyebrow">Prioritised opportunity hypotheses</p>
+              {lead.analysis.brandDNA.marketResearch.opportunityHypotheses?.length ? (
+                <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  {lead.analysis.brandDNA.marketResearch.opportunityHypotheses.slice(0, 6).map((item: { opportunity?: string; targetSegment?: string; rationale?: string; validationMetric?: string; effort?: string; potentialImpact?: string }, i: number) => (
+                    <div key={i} className="rounded-lg bg-secondary/50 p-3">
+                      <p className="text-sm font-semibold text-foreground">{item.opportunity}</p>
+                      {item.targetSegment && <p className="mt-1 text-xs text-muted-foreground">Target: {item.targetSegment}</p>}
+                      {item.rationale && <p className="mt-2 text-xs leading-5 text-muted-foreground">{item.rationale}</p>}
+                      {item.validationMetric && <p className="mt-2 text-xs text-foreground">Validate with: {item.validationMetric}</p>}
+                      <p className="mt-2 text-[10px] uppercase tracking-wide text-muted-foreground">Impact: {item.potentialImpact || 'unknown'} · Effort: {item.effort || 'unknown'}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="mt-2 text-sm text-muted-foreground">No opportunity hypotheses were generated.</p>}
+            </div>
+            <div className="rounded-xl border border-border p-4">
+              <p className="wl-eyebrow">Next research questions</p>
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-foreground">
+                {(lead.analysis.brandDNA.marketResearch.researchQuestions || []).slice(0, 6).map((q: string, i: number) => <li key={i}>{q}</li>)}
+              </ul>
+            </div>
+            <div className="rounded-xl border border-border p-4">
+              <p className="wl-eyebrow">Data gaps</p>
+              <ul className="mt-2 list-disc space-y-1 pl-4 text-sm text-muted-foreground">
+                {(lead.analysis.brandDNA.marketResearch.dataGaps || []).slice(0, 6).map((gap: string, i: number) => <li key={i}>{gap}</li>)}
+              </ul>
+            </div>
+          </div>
+        </section>
+      )}
+
       {lead?.analysis?.metrics && (
         <div className="wl-card p-6">
           <h2 className="font-display text-xl font-bold tracking-[-0.04em] text-foreground mb-4">Key findings & information gaps</h2>
