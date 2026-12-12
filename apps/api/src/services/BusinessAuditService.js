@@ -147,7 +147,15 @@ export function buildBusinessAudit(lead, options = {}) {
   const weightedRisk = riskSignals.reduce((sum, risk) => sum + (risk.severity === 'high' ? 28 : risk.severity === 'medium' ? 16 : risk.severity === 'low' ? 7 : 0), 0);
   const declineRiskScore = clamp(weightedRisk);
   const opportunitySignals = buildGrowthOpportunities(lead, data, factors);
-  const growthPotentialScore = clamp(Math.round((opportunitySignals.reduce((sum, item) => sum + (item.confidence === 'medium' ? 18 : 10), 0) + (reputation !== null && reputation >= 80 ? 20 : 0) + (digital !== null && digital < 70 ? 15 : 0)) / Math.max(1, opportunitySignals.length) * 2));
+  const serviceList = Array.isArray(data.profile.services) ? data.profile.services : Array.isArray(lead.businessData?.services) ? lead.businessData.services : [];
+  const growthScoreFactors = [
+    { name: 'Identified improvement levers', score: Math.min(40, opportunitySignals.filter((item) => item.classification !== 'data_gap').length * 15), maximum: 40, evidence: opportunitySignals.filter((item) => item.classification !== 'data_gap').map((item) => item.title) },
+    { name: 'Reputation strength', score: data.rating !== null && data.rating >= 4.2 ? 20 : 0, maximum: 20, evidence: data.rating !== null ? [`Observed rating: ${data.rating}/5.`] : ['No public rating available.'] },
+    { name: 'Review evidence depth', score: data.reviewCount !== null && data.reviewCount >= 50 ? 15 : data.reviewCount !== null && data.reviewCount >= 20 ? 10 : 0, maximum: 15, evidence: data.reviewCount !== null ? [`Observed review count: ${data.reviewCount}.`] : ['No review count available.'] },
+    { name: 'Service information coverage', score: serviceList.length >= 3 ? 10 : serviceList.length > 0 ? 5 : 0, maximum: 10, evidence: serviceList.length ? [`${serviceList.length} services recorded.`] : ['No service list recorded.'] },
+    { name: 'Digital channel foundation', score: data.website ? 15 : 5, maximum: 15, evidence: [data.website ? 'Website recorded in the saved profile.' : 'No website recorded; this is both a gap and a possible improvement lever.'] },
+  ];
+  const growthPotentialScore = clamp(growthScoreFactors.reduce((sum, item) => sum + item.score, 0));
   const evidenceCount = data.facts.length + data.reviews.length + data.themes.length + factors.reduce((sum, item) => sum + item.evidence.length, 0);
   const confidence = evidenceCount >= 12 && profileCompleteness >= 70 ? 'medium' : 'low';
   const limitations = [
