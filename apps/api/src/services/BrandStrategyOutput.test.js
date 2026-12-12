@@ -34,7 +34,7 @@ test('normalizes optional DNA sections without inventing factual claims', () => 
     positioning: { statement: 'For local breakfast customers, North Star Cafe is a neighborhood cafe.' },
     conversionStrategy: { primaryCTA: { text: 'View the menu' } },
     services: { core: ['Coffee'] },
-    trustSignals: [{ signal: 'Unverified award', verified: false }, { signal: '4.4 rating', verified: true }],
+    trustSignals: [{ signal: 'award', value: 'unverified', verified: false }, { signal: 'rating', value: '4.4', verified: true }],
   }, canonical, context);
   assert.equal(output.businessIdentity.name, 'North Star Cafe');
   assert.equal(output.businessIdentity.category, 'Cafe');
