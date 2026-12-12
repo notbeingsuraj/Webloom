@@ -162,7 +162,7 @@ class BrandStrategyService {
     const serviceItems = knownServices.map((service) => ({
       service,
       description: 'Listed in the available business profile.',
-      verified: true,
+      verified: false,
     }));
     const hasWebsite = Boolean(business.website);
     const rating = context.reputation?.rating;
@@ -173,7 +173,7 @@ class BrandStrategyService {
         name,
         category,
         subcategory: null,
-        businessModel: 'B2C (category-based inference)',
+        businessModel: 'unknown',
         stage: 'unknown',
         essence: `${name} is a ${category} business serving customers in ${city}.`,
       },
