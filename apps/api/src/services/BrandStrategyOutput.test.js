@@ -52,3 +52,13 @@ test('rejects output without a usable primary audience or positioning statement'
   assert.throws(() => normalizeBrandStrategy(base, canonical), /audience.primary.segment/);
   assert.throws(() => normalizeBrandStrategy({ ...base, audience: { primary: { segment: 'Customers' } }, positioning: {} }, canonical), /positioning.statement/);
 });
+
+test('trims oversized evidence context without throwing', () => {
+  const data = {
+    facts: Array.from({ length: 20 }, (_, i) => `fact-${i}-${'x'.repeat(1800)}`),
+    trustSignals: Array.from({ length: 12 }, (_, i) => ({ signal: `signal-${i}`, value: 'verified', verified: true })),
+  };
+  const context = buildBrandStrategyContext(data, canonical);
+  assert.ok(JSON.stringify(context).length <= 18000);
+  assert.ok(context.evidence.facts.length < 20);
+});
