@@ -280,7 +280,7 @@ router.post('/', async (req, res, next) => {
         audit,
         brandStrategyStatus,
         auditStatus,
-        enrichmentStatus: brandStrategyStatus === 'ok' && auditStatus === 'ok' ? 'complete' : 'partial',
+        enrichmentStatus: extractionTrace?.aiEnrichment !== false && brandStrategyStatus === 'ok' && auditStatus === 'ok' ? 'complete' : 'partial',
         scrapeStats: {
           source: extractionTrace?.googleMapsScraper || 'fallback_extraction',
           rating: canonical.reputation.rating ?? null,
