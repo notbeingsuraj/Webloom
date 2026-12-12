@@ -409,7 +409,8 @@ class AIService {
             continue;
           }
 
-          const canRetry = aiError.retryable && attemptIndex < maxAttempts;
+          const retryableStructuredFailure = aiError.httpStatus == null && [AI_ERROR_CATEGORY.QUOTA_EXHAUSTED, AI_ERROR_CATEGORY.INVALID_OUTPUT].includes(aiError.category);
+          const canRetry = (aiError.retryable || retryableStructuredFailure) && attemptIndex < maxAttempts;
           if (canRetry) {
             const wait = this.backoffMs(aiError, retryCount);
             // Never sleep past the total budget; there would be no time left
