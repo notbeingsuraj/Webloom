@@ -848,7 +848,7 @@ Rules:
     try {
       const result = await AIService.generate({
         prompt,
-        model: 'reasoning',
+        model: 'extraction',
         schema,
         temperature: 0.1,
         maxTokens: 3500,
