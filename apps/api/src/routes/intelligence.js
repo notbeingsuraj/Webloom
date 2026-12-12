@@ -4,12 +4,11 @@ import { localStore } from '../storage/LocalFileStore.js';
 import {
   buildOverview, buildMarketAnalysis, detectTrends, forecastReviewGrowth, scoreOpportunity, buildSentimentOverview, buildCompetitorComparisons
 } from '../services/IntelligenceAnalyticsService.js';
+import { buildBusinessAudit, buildFinancialScenario } from '../services/BusinessAuditService.js';
 
 const router = express.Router();
-
-function currentLeads() {
-  return Array.from(leadCache.values());
-}
+function currentLeads() { return Array.from(leadCache.values()); }
+function findBusiness(id) { return leadCache.get(id) || null; }
 
 function buildMarketSnapshot(leads) {
   const businesses = {};
@@ -23,15 +22,8 @@ function buildMarketSnapshot(leads) {
   return { capturedAt: new Date().toISOString(), totalBusinesses: leads.length, businesses, locations };
 }
 
-router.get('/overview', (req, res) => {
-  res.json({ success: true, data: buildOverview(currentLeads()) });
-});
-
-router.get('/markets', (req, res) => {
-  res.json({ success: true, data: buildMarketAnalysis(currentLeads(), {
-    category: req.query.category, location: req.query.location
-  }) });
-});
+router.get('/overview', (req, res) => res.json({ success: true, data: buildOverview(currentLeads()) }));
+router.get('/markets', (req, res) => res.json({ success: true, data: buildMarketAnalysis(currentLeads(), { category: req.query.category, location: req.query.location }) }));
 
 router.post('/markets/snapshot', async (req, res, next) => {
   try {
@@ -46,35 +38,68 @@ router.post('/markets/snapshot', async (req, res, next) => {
 router.get('/trends', async (req, res, next) => {
   try {
     await localStore.initialize();
-    const snapshots = await localStore.listJSON('markets/snapshots');
-    res.json({ success: true, data: detectTrends(snapshots) });
+    res.json({ success: true, data: detectTrends(await localStore.listJSON('markets/snapshots')) });
   } catch (error) { next(error); }
 });
-
-router.get('/sentiment', (req, res) => {
-  res.json({ success: true, data: buildSentimentOverview(currentLeads()) });
-});
-
-router.get('/competitors', (req, res) => {
-  res.json({ success: true, data: buildCompetitorComparisons(currentLeads(), req.query.businessId || null) });
-});
-
+router.get('/sentiment', (req, res) => res.json({ success: true, data: buildSentimentOverview(currentLeads()) }));
+router.get('/competitors', (req, res) => res.json({ success: true, data: buildCompetitorComparisons(currentLeads(), req.query.businessId || null) }));
 router.get('/opportunities', (req, res) => {
-  const opportunities = currentLeads().map((lead) => ({
-    id: lead._id,
-    businessName: lead.businessName,
-    category: lead.businessCategory,
-    location: lead.location,
-    ...scoreOpportunity(lead)
-  })).sort((a, b) => b.score - a.score);
+  const opportunities = currentLeads().map((lead) => ({ id: lead._id, businessName: lead.businessName, category: lead.businessCategory, location: lead.location, ...scoreOpportunity(lead) })).sort((a, b) => b.score - a.score);
   res.json({ success: true, data: opportunities });
 });
 
-router.get('/predictions', async (req, res, next) => {
+/** Full evidence-led audit for one saved business. */
+router.get('/audits/:businessId', (req, res) => {
+  const lead = findBusiness(req.params.businessId);
+  if (!lead) return res.status(404).json({ success: false, error: 'Business not found', code: 'BUSINESS_NOT_FOUND' });
+  res.json({ success: true, data: buildBusinessAudit(lead) });
+});
+
+/** Portfolio audit index with the same scoring methodology used by detail audits. */
+router.get('/audits', (req, res) => {
+  const audits = currentLeads().map((lead) => buildBusinessAudit(lead));
+  const average = (key) => {
+    const values = audits.map((item) => item.overall[key]).filter((value) => Number.isFinite(value));
+    return values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : null;
+  };
+  res.json({ success: true, data: {
+    generatedAt: new Date().toISOString(),
+    totals: { businesses: audits.length, highRisk: audits.filter((item) => item.riskIntelligence.score >= 50).length, highGrowthPotential: audits.filter((item) => item.growthIntelligence.score >= 60).length },
+    averages: { health: average('healthScore'), growthPotential: average('growthPotentialScore'), declineRisk: average('declineRiskScore') },
+    audits: audits.sort((a, b) => (b.overall.growthPotentialScore || 0) - (a.overall.growthPotentialScore || 0))
+  } });
+});
+
+/** Save a reproducible audit snapshot to local files. */
+router.post('/audits/:businessId/generate', async (req, res, next) => {
   try {
+    const lead = findBusiness(req.params.businessId);
+    if (!lead) return res.status(404).json({ success: false, error: 'Business not found', code: 'BUSINESS_NOT_FOUND' });
     await localStore.initialize();
-    res.json({ success: true, data: await localStore.listJSON('predictions') });
+    const audit = buildBusinessAudit(lead);
+    await localStore.writeJSON(`businesses/${lead._id}/audits/${audit.auditId}.json`, audit);
+    res.status(201).json({ success: true, data: audit });
   } catch (error) { next(error); }
+});
+
+/** Financial scenario calculator accepts explicit user-supplied inputs only. */
+router.post('/audits/:businessId/financial-scenario', async (req, res, next) => {
+  try {
+    const lead = findBusiness(req.params.businessId);
+    if (!lead) return res.status(404).json({ success: false, error: 'Business not found', code: 'BUSINESS_NOT_FOUND' });
+    const scenario = buildFinancialScenario(req.body || {});
+    if (scenario.status === 'INPUT_REQUIRED') return res.status(422).json({ success: false, data: scenario });
+    await localStore.initialize();
+    const record = { businessId: lead._id, businessName: lead.businessName, ...scenario };
+    const filename = `${Date.now()}-financial-scenario.json`;
+    await localStore.writeJSON(`businesses/${lead._id}/financial-scenarios/${filename}`, record);
+    res.status(201).json({ success: true, data: record });
+  } catch (error) { next(error); }
+});
+
+router.get('/predictions', async (req, res, next) => {
+  try { await localStore.initialize(); res.json({ success: true, data: await localStore.listJSON('predictions') }); }
+  catch (error) { next(error); }
 });
 
 router.post('/predictions/:businessId/review-growth', async (req, res, next) => {
@@ -85,16 +110,8 @@ router.post('/predictions/:businessId/review-growth', async (req, res, next) => 
     const forecast = forecastReviewGrowth(observations
       .filter((item) => item.reviewCount !== null && item.reviewCount !== undefined && Number.isFinite(Number(item.reviewCount)))
       .sort((a, b) => new Date(a.capturedAt) - new Date(b.capturedAt))
-      .map((item) => ({ capturedAt: item.capturedAt, reviewCount: Number(item.reviewCount) })),
-      req.body?.horizonDays || 30);
-    const prediction = {
-      predictionId: `${businessId}-review-growth-${Date.now()}`,
-      entityId: businessId,
-      predictionType: 'review_growth',
-      generatedAt: new Date().toISOString(),
-      forecast,
-      status: forecast.status
-    };
+      .map((item) => ({ capturedAt: item.capturedAt, reviewCount: Number(item.reviewCount) })), req.body?.horizonDays || 30);
+    const prediction = { predictionId: `${businessId}-review-growth-${Date.now()}`, entityId: businessId, predictionType: 'review_growth', generatedAt: new Date().toISOString(), forecast, status: forecast.status };
     await localStore.writeJSON(`predictions/${prediction.predictionId}.json`, prediction);
     res.json({ success: true, data: prediction });
   } catch (error) { next(error); }
