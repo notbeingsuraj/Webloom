@@ -72,6 +72,20 @@ export interface Lead {
     brandDNA: unknown | null;
     audit: unknown | null;
     brandStrategyStatus: string;
+    auditStatus?: string;
+    enrichmentStatus?: 'complete' | 'partial';
+    scrapeStats?: {
+      source: string;
+      rating: number | null;
+      reviewCount: number | null;
+      reviewSamples: number;
+      hasPhone: boolean;
+      hasWebsite: boolean;
+      hasAddress: boolean;
+      hasHours: boolean;
+      availableFields: number;
+      totalFields: number;
+    };
     extractedAt: string;
     refreshedAt?: string;
     metrics: {
