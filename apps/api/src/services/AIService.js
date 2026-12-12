@@ -172,6 +172,7 @@ class AIService {
     systemPrompt = null,
     operation = null,
     totalBudgetMs = null,
+    maxRetries = null,
   }) {
     if (!prompt || typeof prompt !== 'string') {
       throw new AIError({
@@ -221,7 +222,8 @@ class AIService {
 
       const targetModel = this.resolveModelFor(provider, opName);
       let attemptIndex = 0;
-      const maxAttempts = Math.max(1, (this.aiConfig.maxRetries ?? 1) + 1);
+      const retryLimit = Math.min(12, Math.max(0, Number.isInteger(maxRetries) ? maxRetries : (this.aiConfig.maxRetries ?? 1)));
+      const maxAttempts = retryLimit + 1;
       // A credit-limited provider can be told to shrink the request, which is
       // a re-dispatch rather than a retry, so it gets its own attempt budget.
       const maxTokenDowngrades = Math.max(0, this.aiConfig.maxTokenDowngrades ?? 1);
