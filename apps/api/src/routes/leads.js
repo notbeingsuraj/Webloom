@@ -369,6 +369,7 @@ router.post('/', async (req, res, next) => {
       elapsedMs,
       elapsed: `${(elapsedMs / 1000).toFixed(1)}s`,
       phaseTimingsMs: phaseTimings,
+      researchTimingsMs: extractionTrace?.timingsMs || null,
       leadId,
       payloadShape: {
         keys: Object.keys(lead),

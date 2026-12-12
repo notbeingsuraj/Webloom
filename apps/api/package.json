@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "nodemon --watch src --ext js,mjs,cjs,json src/server.js",
     "start": "node src/server.js",
-    "test": "node --test src/storage/*.test.js src/services/*.test.js",
+    "test": "node --test src/storage/*.test.js src/services/*.test.js src/scraping/*.test.js",
     "benchmark": "node benchmarks/benchmark.test.js",
     "build": "echo 'No build step for API'",
     "benchmark:ai": "node eval/run.js --backend echo && node eval/run.js --backend fallback",

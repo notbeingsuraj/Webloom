@@ -563,8 +563,18 @@ class BusinessResearchService {
    * @returns {Promise<Object>} { success, profile (BusinessProfile), intelligence, provider, validation }
    */
   async extractBusinessIntelligenceWithProviders(input = {}) {
+    const researchStartedAt = Date.now();
+    const stageTimingsMs = {};
+    const timeStage = async (name, operation) => {
+      const startedAt = Date.now();
+      try {
+        return await operation();
+      } finally {
+        stageTimingsMs[name] = Date.now() - startedAt;
+      }
+    };
     const { forceRefresh = false, ...restInput } = input;
-    const hints = await this._buildHints(restInput);
+    const hints = await timeStage('hints', () => this._buildHints(restInput));
     const profile = new BusinessProfile();
     const providerTrace = { googleMapsScraper: null, webExtraction: null, officialWebsite: null, aiEnrichment: false };
     const sourceUrl = input.googleMapsUrl || input.sourceUrl || null;
@@ -590,7 +600,7 @@ class BusinessResearchService {
     const scraperNormalizer = new ScrapingResultNormalizer();
     
     // Check if scraper is configured and available
-    const scraperHealth = await scraperAdapter.healthCheck();
+    const scraperHealth = await timeStage('scraper_health', () => scraperAdapter.healthCheck());
     if (scraperHealth.healthy) {
       try {
         let scraperResults;
@@ -600,33 +610,40 @@ class BusinessResearchService {
         
         if (scrapingMode === 'single' && sourceUrl) {
           // Single business mode - direct place URL
-          scraperResults = await scraperAdapter.scrapeSingleBusiness(sourceUrl, {
-            // Request the extended review sample so dated review observations are available.
-            extraReviews: config?.googleMapsScraper?.extraReviews !== false,
+          scraperResults = await timeStage('google_maps_scraper', () => scraperAdapter.scrapeSingleBusiness(sourceUrl, {
+            // Keep the initial business lookup bounded. Extended review crawling
+            // is opt-in because it can dominate end-to-end lead latency.
+            timeoutMs: config?.googleMapsScraper?.singleBusinessTimeoutMs || 30000,
+            fastMode: config?.googleMapsScraper?.fastMode !== false,
+            exitOnInactivity: '30s',
+            extraReviews: config?.googleMapsScraper?.extraReviews === true,
             onProgress: (job) => {
               if (config?.debugBusinessAnalysis) {
                 console.log(`[GoogleMapsScraper] Progress: ${job.progress}%, ${job.completedPlaces}/${job.totalPlaces}`);
               }
             },
-          });
+          }));
         } else {
           // Multi-business discovery mode - use search query from hints
           const searchQuery = hints.query || hints.name || null;
           const location = hints.city ? `${hints.city}${hints.state ? ', ' + hints.state : ''}${hints.country ? ', ' + hints.country : ''}` : null;
           
           if (searchQuery) {
-            scraperResults = await scraperAdapter.scrapeMultiBusiness({
+            scraperResults = await timeStage('google_maps_scraper', () => scraperAdapter.scrapeMultiBusiness({
               query: searchQuery,
               location,
               maxResults: 10,
               depth: 1,
-              extraReviews: config?.googleMapsScraper?.extraReviews !== false,
+              timeoutMs: config?.googleMapsScraper?.timeoutMs || 45000,
+              fastMode: config?.googleMapsScraper?.fastMode !== false,
+              exitOnInactivity: '30s',
+              extraReviews: config?.googleMapsScraper?.extraReviews === true,
               onProgress: (job) => {
                 if (config?.debugBusinessAnalysis) {
                   console.log(`[GoogleMapsScraper] Progress: ${job.progress}%, ${job.completedPlaces}/${job.totalPlaces}`);
                 }
               },
-            });
+            }));
           }
         }
         
@@ -705,11 +722,21 @@ class BusinessResearchService {
 
     // --- LEVEL 3: web-extraction fallback / completion of gaps ---
     let webRecord = null;
-    if (sourceUrl) {
-      const webResult = await WebExtractionProvider.search({
+    // Keep the source evidence shared across fallback and reputation stages.
+    // Both stages consume the same Google Maps page; fetching it twice is waste.
+    let sharedGoogleMapsSourceText = null;
+    const hasSufficientScraperProfile = Boolean(
+      scraperRecord &&
+      profile.get('identity.name') &&
+      profile.get('identity.category') &&
+      profile.get('location.full_address') &&
+      (profile.get('contact.phone') || profile.get('contact.website'))
+    );
+    if (sourceUrl && !hasSufficientScraperProfile) {
+      const webResult = await timeStage('web_extraction', () => WebExtractionProvider.search({
         googleMapsUrl: sourceUrl,
         forceRefresh,
-      });
+      }));
       // Lossless contract: webResult.status is now one of ACQUISITION_STATUS.
       // Only a SUCCESS (or PARTIAL with evidence) yields records.
       if (
@@ -717,6 +744,7 @@ class BusinessResearchService {
         webResult.records.length > 0
       ) {
         webRecord = webResult.records[0];
+        sharedGoogleMapsSourceText = webRecord?.metadata?.sourceText || null;
         providerTrace.webExtraction = 'ok';
         
         // When both Google Maps Scraper and web-extraction records exist, use Entity Resolution
@@ -773,6 +801,8 @@ class BusinessResearchService {
           providerTrace.webExtractionDiagnostics = webResult.diagnostics || null;
         }
       }
+    } else {
+      providerTrace.webExtraction = hasSufficientScraperProfile ? 'skipped_primary_data_sufficient' : 'skipped_no_source';
     }
 
     // --- LEVEL 3.5: P1.8 source-grounded Google Maps fallback ---
@@ -781,7 +811,7 @@ class BusinessResearchService {
     // source before any AI enrichment. Deterministic first (URL parser +
     // provider record), then evidence-grounded AI extraction ONLY when the
     // retrieved page text contains the missing field.
-    {
+    await timeStage('source_fallback', async () => {
       const { extractFallbackFields, extractGoogleMapsSourceIdentity } = await import('./GoogleMapsFallbackExtractor.js');
       const parsedSource = sourceUrl
         ? (() => { try { return GoogleMapsUrlParserProvider.parse(sourceUrl); } catch { return null; } })()
@@ -798,7 +828,7 @@ class BusinessResearchService {
       // Fetch the source text ONLY when we have a URL and fields are still
       // missing. If web extraction already retrieved visible text, reuse it —
       // never double-fetch.
-      let sourceText = webRecord?.metadata?.sourceText || null;
+      let sourceText = sharedGoogleMapsSourceText || webRecord?.metadata?.sourceText || null;
       if (!sourceText && sourceUrl && this._hasGaps(profile)) {
         try {
           const { default: extractor } = await import('./BusinessDataExtractor.js');
@@ -810,6 +840,7 @@ class BusinessResearchService {
             .replace(/\s+/g, ' ')
             .trim()
             .slice(0, 6000);
+          sharedGoogleMapsSourceText = sourceText;
         } catch {
           sourceText = null;
         }
@@ -847,7 +878,7 @@ class BusinessResearchService {
           console.log(`[QualityBoundary] fallback: candidates=${result.diagnostics.totalCandidates}, accepted=${result.diagnostics.byStatus?.accepted}, rejected=${result.diagnostics.byStatus?.rejected}, conflicts=${result.diagnostics.byStatus?.conflicted}`);
         }
       }
-    }
+    });
 
     // --- LEVEL 3.9: P1.9 Google reputation extraction (rating/reviews) ---
     // Google Maps visibly contains ratings + reviews, but the provider chain
@@ -857,11 +888,11 @@ class BusinessResearchService {
     // AI NEVER guesses a rating or estimates a review count.
     // NOTE: sourceText from LEVEL 3.5 is block-scoped; re-derive here from
     // webRecord metadata or a fresh fetch, never double-fetch when possible.
-    {
+    await timeStage('reputation_extraction', async () => {
       const { extractReputation } = await import('./GoogleMapsReputationExtractor.js');
       const providerRecordForReputation = scraperRecord || webRecord || null;
 
-      let reputationSourceText = webRecord?.metadata?.sourceText || null;
+      let reputationSourceText = sharedGoogleMapsSourceText || webRecord?.metadata?.sourceText || null;
       if (!reputationSourceText && sourceUrl) {
         try {
           const { default: extractor } = await import('./BusinessDataExtractor.js');
@@ -873,6 +904,7 @@ class BusinessResearchService {
             .replace(/\s+/g, ' ')
             .trim()
             .slice(0, 6000);
+          sharedGoogleMapsSourceText = reputationSourceText;
         } catch {
           reputationSourceText = null;
         }
@@ -904,16 +936,16 @@ class BusinessResearchService {
           merged: result.accepted.length > 0,
         };
       }
-    }
+    });
 
     // --- LEVEL 3.8: go get the business's own website and read it ---
     // Runs before AI enrichment so the model only has to fill what a real
     // source could not supply.
-    providerTrace.officialWebsite = await this._enrichFromOfficialWebsite(profile, sourceUrl);
+    providerTrace.officialWebsite = await timeStage('official_website', () => this._enrichFromOfficialWebsite(profile, sourceUrl));
 
     // --- LEVEL 4: AI enrichment of gaps (does not overwrite high-confidence data) ---
     if (this._hasGaps(profile)) {
-      await this._enrichMissingWithAI(profile, sourceUrl);
+      await timeStage('ai_enrichment', () => this._enrichMissingWithAI(profile, sourceUrl));
       providerTrace.aiEnrichment = true;
     }
 
@@ -940,6 +972,12 @@ class BusinessResearchService {
     // high-level status per provider — no diagnostics, no internal evidence,
     // no AI prompts, no source-text snippets. This satisfies the
     // push-audit §A.9 requirement: quality info only when debug is enabled.
+    providerTrace.timingsMs = {
+      ...stageTimingsMs,
+      total: Date.now() - researchStartedAt,
+    };
+    console.info('[BusinessResearch] stage timings', JSON.stringify(providerTrace.timingsMs));
+
     const exposedProviderTrace = config?.debugBusinessAnalysis
       ? providerTrace
       : {
@@ -955,6 +993,7 @@ class BusinessResearchService {
               }
             : null,
           aiEnrichment: providerTrace.aiEnrichment,
+          timingsMs: providerTrace.timingsMs,
         };
 
     return {
@@ -1423,7 +1462,8 @@ class BusinessResearchService {
           additionalProperties: false,
         },
         temperature: 0,
-        maxTokens: 300,
+        maxTokens: 250,
+        totalBudgetMs: 8000,
         systemPrompt: 'You return JSON only. You never invent domain names. Returning an empty array is correct and preferred over guessing.',
       });
 
@@ -1531,10 +1571,11 @@ class BusinessResearchService {
 
       const result = await AIService.generate({
         prompt,
-        model: 'reasoning',
+        model: 'extraction',
         schema: buildEnrichmentSchema(),
         temperature: 0.2,
-        maxTokens: 3000,
+        maxTokens: 2200,
+        totalBudgetMs: 12000,
         systemPrompt: 'You enrich business profiles from verified structured facts. You return JSON only. You never fabricate contact details, addresses, or URLs — an honest null is always preferred over an invented value.',
       });
 

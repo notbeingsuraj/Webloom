@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
-const DEFAULT_TIMEOUT_MS = Number.parseInt(process.env.GOOGLE_MAPS_SCRAPER_TIMEOUT_MS || '300000', 10);
+const DEFAULT_TIMEOUT_MS = Number.parseInt(process.env.GOOGLE_MAPS_SCRAPER_TIMEOUT_MS || '45000', 10);
 const DEFAULT_CONCURRENCY = Number.parseInt(process.env.GOOGLE_MAPS_SCRAPER_CONCURRENCY || '1', 10);
 const DEFAULT_MAX_RESULTS = Number.parseInt(process.env.GOOGLE_MAPS_SCRAPER_MAX_RESULTS || '10', 10);
 
@@ -88,11 +88,20 @@ export class LocalGoogleMapsScraperAdapter {
   }
 
   async healthCheck() {
-    const validation = await this.validateBinary();
-    return validation.valid
-      ? { healthy: true, usable: true, enabled: true, status: 'ok', version: validation.version, binaryPath: this.binaryPath }
-      : { healthy: false, usable: false, enabled: false, status: 'not_configured', error: validation.error,
-          message: 'Install the official native binary with scripts/install-google-maps-scraper.sh' };
+    // Availability is a filesystem/executable check. Spawning `-help` on every
+    // lead request adds process overhead and can itself stall; keep the full
+    // binary validation available as an explicit diagnostic operation.
+    if (this.isAvailable()) {
+      return { healthy: true, usable: true, enabled: true, status: 'ok', version: 'native-cli-ready', binaryPath: this.binaryPath };
+    }
+    return {
+      healthy: false,
+      usable: false,
+      enabled: false,
+      status: 'not_configured',
+      error: 'Official scraper binary not found',
+      message: 'Install the official native binary with scripts/install-google-maps-scraper.sh',
+    };
   }
 
   _buildArgs(inputFile, outputFile, config = {}) {
