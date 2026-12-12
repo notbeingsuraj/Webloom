@@ -32,11 +32,9 @@ export const config = {
     // timeout, but it is still a hard timeout: nothing may hang indefinitely.
     timeoutMs: parseInt(process.env.AI_TIMEOUT_MS) || 30000,
 
-    // Up to 12 retries per provider for transient timeouts, rate limits, 5xx,
-    // and connection failures. The global request budget still caps total time.
-    maxRetries: process.env.AI_MAX_RETRIES != null
-      ? Math.max(0, Math.min(12, parseInt(process.env.AI_MAX_RETRIES, 10) || 0))
-      : 12,
+    // Maximum 12 retries (13 total attempts) for retryable provider failures.
+    // AIService enforces a per-attempt timeout and a global request deadline.
+    maxRetries: 12,
 
     // Ceiling for one generate() call across EVERY provider and every retry.
     // Without this, three providers x two attempts x timeoutMs can hold a user
