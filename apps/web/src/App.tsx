@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import NewLead from './pages/NewLead';
 import LeadDetail from './pages/LeadDetail';
 import IntelligenceDashboard from './pages/IntelligenceDashboard';
+import MarketIntelligence from './pages/MarketIntelligence';
 import BusinessAudit from './pages/BusinessAudit';
 import LocalStorage from './pages/LocalStorage';
 import PredictiveAnalytics from './pages/PredictiveAnalytics';
@@ -20,7 +21,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Layout />}>
           <Route index element={<ErrorBoundary label="Intelligence Overview"><IntelligenceDashboard /></ErrorBoundary>} />
-          <Route path="intelligence" element={<ErrorBoundary label="Market Intelligence"><IntelligenceDashboard /></ErrorBoundary>} />
+          <Route path="intelligence" element={<ErrorBoundary label="Market Intelligence"><MarketIntelligence /></ErrorBoundary>} />
           <Route path="crm" element={<Navigate to="/leads" replace />} />
           <Route path="leads" element={<ErrorBoundary label="Business Portfolio"><LeadsList /></ErrorBoundary>} />
           <Route path="leads/new" element={<ErrorBoundary label="New Business Audit"><NewLead /></ErrorBoundary>} />
