@@ -27,7 +27,8 @@ test('does not forecast from a small or undated sample', () => {
 });
 
 test('uses scrape-relative dates against the supplied scrape timestamp', () => {
-  const result = analyzeReviews([{ rating: 5, text: 'excellent', date: '2 weeks ago' }], { asOf: '2026-12-12T12:00:00Z' });
+  const result = analyzeReviews([{ rating: 5, text: 'excellent', date: '2 weeks ago', collectedAt: '2026-12-12T12:00:00Z' }], { asOf: '2027-01-12T12:00:00Z' });
   assert.equal(result.sample.dated, 1);
+  // Relative dates remain anchored to original collection time on later refreshes.
   assert.equal(result.sample.lastReviewAt, '2026-11-28T12:00:00.000Z');
 });
