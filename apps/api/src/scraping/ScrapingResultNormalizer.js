@@ -130,7 +130,9 @@ export class ScrapingResultNormalizer {
     const placeId = scraped.placeId || scraped.cid || scraped.dataId || null;
     const googleMapsUrl = scraped.googleMapsUrl || (context.sourceUrl || null);
     const category = scraped.category || null;
-    const categories = Array.isArray(scraped.categories) ? scraped.categories : [];
+    const categories = Array.isArray(scraped.categories)
+      ? scraped.categories
+      : (typeof scraped.categories === 'string' && scraped.categories.trim() ? [scraped.categories.trim()] : []);
     const description = scraped.description || null;
     
     return {

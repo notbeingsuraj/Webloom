@@ -18,6 +18,8 @@ function dataFor(lead = {}) {
   const rating = asNumber(lead.businessData?.rating ?? reputation.rating ?? profile.rating);
   const reviewCount = asNumber(lead.businessData?.reviewCount ?? reputation.reviewCount ?? profile.reviewCount);
   const website = clean(lead.contact?.website || profile.contact?.website || profile.identity?.website);
+  const websiteKnownMissing = lead.websiteExists === false || lead.businessData?.websiteExists === false
+    || profile.websiteExists === false || analysis.digitalPresence?.websiteStatus === 'not_found';
   const audit = analysis.audit || {};
   const brand = analysis.brandDNA || {};
   const themes = Array.isArray(reputation.themes) ? reputation.themes : [];
@@ -27,7 +29,7 @@ function dataFor(lead = {}) {
   const neutral = asNumber(sentiment.neutral);
   const facts = Array.isArray(profile.facts) ? profile.facts : Array.isArray(lead.businessData?.facts) ? lead.businessData.facts : [];
   const unknowns = Array.isArray(profile.unknowns) ? profile.unknowns : Array.isArray(lead.businessData?.unknowns) ? lead.businessData.unknowns : [];
-  return { analysis, profile, reputation, reviews, rating, reviewCount, website, audit, brand, themes, positive, negative, neutral, facts, unknowns };
+  return { analysis, profile, reputation, reviews, rating, reviewCount, website, websiteKnownMissing, audit, brand, themes, positive, negative, neutral, facts, unknowns };
 }
 
 function factor(name, score, status, evidence, limitations = []) {
@@ -80,12 +82,19 @@ function createCustomerSegments(lead, data) {
 
 function buildGrowthOpportunities(lead, data, factors) {
   const opportunities = [];
-  if (!data.website) opportunities.push({
+  if (!data.website && data.websiteKnownMissing) opportunities.push({
     title: 'Establish a measurable digital conversion channel',
     rationale: 'No website was found in the saved profile. A conversion-focused website may improve discovery and make enquiries measurable.',
     impact: 'potentially_high', effort: 'medium', horizon: '30-90 days',
     evidence: ['Website field is absent from the saved business profile.'],
     confidence: 'medium', classification: 'observed_gap',
+  });
+  if (!data.website && !data.websiteKnownMissing) opportunities.push({
+    title: 'Verify the business website and digital footprint',
+    rationale: 'The saved profile has no website URL, but no source has confirmed that the business lacks a website. Verify the website before treating this as a digital-presence gap.',
+    impact: 'foundational', effort: 'low', horizon: '0-30 days',
+    evidence: ['Website URL is absent; website absence has not been verified.'],
+    confidence: 'low', classification: 'data_gap',
   });
   const digitalScore = asNumber(data.audit.overallScore);
   if (digitalScore !== null && digitalScore < 7) opportunities.push({
@@ -152,14 +161,16 @@ export function buildBusinessAudit(lead, options = {}) {
   const declineRiskScore = clamp(weightedRisk);
   const opportunitySignals = buildGrowthOpportunities(lead, data, factors);
   const serviceList = Array.isArray(data.profile.services) ? data.profile.services : Array.isArray(lead.businessData?.services) ? lead.businessData.services : [];
+  const identifiedOpportunities = opportunitySignals.filter((item) => item.classification !== 'data_gap');
   const growthScoreFactors = [
-    { name: 'Identified improvement levers', score: Math.min(40, opportunitySignals.filter((item) => item.classification !== 'data_gap').length * 15), maximum: 40, evidence: opportunitySignals.filter((item) => item.classification !== 'data_gap').map((item) => item.title) },
-    { name: 'Reputation strength', score: data.rating !== null && data.rating >= 4.2 ? 20 : 0, maximum: 20, evidence: data.rating !== null ? [`Observed rating: ${data.rating}/5.`] : ['No public rating available.'] },
-    { name: 'Review evidence depth', score: data.reviewCount !== null && data.reviewCount >= 50 ? 15 : data.reviewCount !== null && data.reviewCount >= 20 ? 10 : 0, maximum: 15, evidence: data.reviewCount !== null ? [`Observed review count: ${data.reviewCount}.`] : ['No review count available.'] },
-    { name: 'Service information coverage', score: serviceList.length >= 3 ? 10 : serviceList.length > 0 ? 5 : 0, maximum: 10, evidence: serviceList.length ? [`${serviceList.length} services recorded.`] : ['No service list recorded.'] },
-    { name: 'Digital channel foundation', score: data.website ? 15 : 5, maximum: 15, evidence: [data.website ? 'Website recorded in the saved profile.' : 'No website recorded; this is both a gap and a possible improvement lever.'] },
+    { name: 'Identified improvement levers', score: identifiedOpportunities.length ? Math.min(40, identifiedOpportunities.length * 15) : null, maximum: 40, observed: identifiedOpportunities.length > 0, evidence: identifiedOpportunities.length ? identifiedOpportunities.map((item) => item.title) : ['No independently evidenced improvement lever is available yet.'] },
+    { name: 'Reputation strength', score: data.rating !== null ? (data.rating >= 4.2 ? 20 : 0) : null, maximum: 20, observed: data.rating !== null, evidence: data.rating !== null ? [`Observed rating: ${data.rating}/5.`] : ['Public rating is unknown.'] },
+    { name: 'Review evidence depth', score: data.reviewCount !== null ? (data.reviewCount >= 50 ? 15 : data.reviewCount >= 20 ? 10 : 0) : null, maximum: 15, observed: data.reviewCount !== null, evidence: data.reviewCount !== null ? [`Observed review count: ${data.reviewCount}.`] : ['Review count is unknown.'] },
+    { name: 'Service information coverage', score: serviceList.length ? (serviceList.length >= 3 ? 10 : 5) : null, maximum: 10, observed: serviceList.length > 0, evidence: serviceList.length ? [`${serviceList.length} services recorded.`] : ['Service information is unavailable.'] },
+    { name: 'Digital channel foundation', score: data.website ? 15 : data.websiteKnownMissing ? 5 : null, maximum: 15, observed: Boolean(data.website || data.websiteKnownMissing), evidence: [data.website ? 'Website URL recorded in the saved profile.' : data.websiteKnownMissing ? 'A source explicitly confirmed that no website was found.' : 'Website status is unknown; no penalty is applied for missing data.'] },
   ];
-  const growthPotentialScore = clamp(growthScoreFactors.reduce((sum, item) => sum + item.score, 0));
+  const growthPotentialScore = clamp(growthScoreFactors.reduce((sum, item) => sum + (item.score ?? 0), 0));
+  const growthEvidenceCoverage = Math.round((growthScoreFactors.filter((item) => item.observed === true).reduce((sum, item) => sum + item.maximum, 0) / 100) * 100);
   const evidenceCount = data.facts.length + data.reviews.length + data.themes.length + factors.reduce((sum, item) => sum + item.evidence.length, 0);
   const confidence = evidenceCount >= 12 && profileCompleteness >= 70 ? 'medium' : 'low';
   const limitations = [
@@ -179,6 +190,7 @@ export function buildBusinessAudit(lead, options = {}) {
     overall: {
       healthScore,
       growthPotentialScore,
+      growthEvidenceCoverage,
       declineRiskScore,
       profileCompleteness,
       confidence,
@@ -208,7 +220,9 @@ export function buildBusinessAudit(lead, options = {}) {
     growthIntelligence: {
       score: growthPotentialScore,
       scoreFactors: growthScoreFactors,
-      scoringMethod: 'Sum of five capped observable-signal components: identified improvement levers (40), reputation strength (20), review evidence depth (15), service information coverage (10), and digital channel foundation (15). This is an opportunity-readiness index, not a probability or forecast.',
+      scoringMethod: 'Sum of five capped observable-signal components: identified improvement levers (40), reputation strength (20), review evidence depth (15), service information coverage (10), and digital channel foundation (15). Unknown inputs are not treated as confirmed negative signals; growthEvidenceCoverage reports the share of component weight supported by observations. This is an opportunity-readiness index, not a probability or forecast.',
+      evidenceCoveragePercent: growthEvidenceCoverage,
+      status: growthEvidenceCoverage >= 70 ? 'EVIDENCE_SUPPORTED' : 'PARTIAL_EVIDENCE',
       opportunities: opportunitySignals,
       forecastStatus: 'INSUFFICIENT_HISTORICAL_DATA',
       note: 'Use timestamped business observations to generate directional forecasts. This score is not a revenue forecast.',

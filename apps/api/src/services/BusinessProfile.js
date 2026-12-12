@@ -18,6 +18,7 @@
  */
 
 import { Evidence, Source, Claim, Conflict, SourceIndependenceAnalyzer } from './EvidenceModels.js';
+import { normalizeProfileValue, hasUsableProfileValue, areProfileValuesEquivalent } from './BusinessProfileNormalization.js';
 
 class BusinessProfile {
   constructor() {
@@ -84,6 +85,10 @@ class BusinessProfile {
   }
 
   set(path, value, provenance, confidence, sourceInfo = {}) {
+    const normalized = normalizeProfileValue(path, value);
+    if (!normalized.valid) return false;
+    value = normalized.value;
+
     // Hard boundary: never persist a Google Maps page dump as a business
     // address, regardless of which upstream extractor supplied it.
     if (path === 'location.full_address' || path === 'identity.address') {
@@ -126,8 +131,8 @@ class BusinessProfile {
     const newPriority = provenancePriority[provenance] ?? 0;
     
     // Check for conflict before potentially overwriting
-    const isNewValue = value !== current?.value;
-    const hasExistingValue = current?.value != null;
+    const isNewValue = !areProfileValuesEquivalent(value, current?.value);
+    const hasExistingValue = hasUsableProfileValue(current?.value);
     
     // Create source if sourceInfo provided
     let sourceId = null;
@@ -294,7 +299,8 @@ class BusinessProfile {
     this.conflictStore.set(conflictId, conflict);
     
     // Log conflict for observability
-    console.warn(`[BusinessProfile] Conflict detected on ${path}: "${oldValue}" vs "${newValue}"${winner ? ` → ${winner} wins (${resolutionReason})` : ''}`);
+    const displayValue = (value) => typeof value === 'string' ? value : (() => { try { return JSON.stringify(value); } catch { return '[unserializable]'; } })();
+    console.warn(`[BusinessProfile] Conflict detected on ${path}: "${displayValue(oldValue)}" vs "${displayValue(newValue)}"${winner ? ` → ${winner} wins (${resolutionReason})` : ''}`);
   }
 
   /**

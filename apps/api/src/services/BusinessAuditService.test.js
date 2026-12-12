@@ -57,3 +57,16 @@ test('financial scenarios require inputs and use only supplied assumptions', () 
 test('financial margin above 100 percent is rejected', () => {
   assert.throws(() => buildFinancialScenario({ monthlyTransactions: 1, averageTransactionValue: 1, grossMarginPercent: 101, monthlyOperatingCosts: 0 }), /between 0 and 100/);
 });
+
+test('unknown website status is not reported as a confirmed missing website', () => {
+  const audit = buildBusinessAudit(sampleLead({ contact: { website: null }, businessData: {}, analysis: { businessData: { identity: { name: 'Sample Cafe' } } } }));
+  assert.ok(audit.growthIntelligence.opportunities.some((item) => item.title.includes('Verify the business website')));
+  assert.ok(!audit.growthIntelligence.opportunities.some((item) => item.title.includes('Establish a measurable digital conversion channel')));
+  const digitalFactor = audit.growthIntelligence.scoreFactors.find((item) => item.name === 'Digital channel foundation');
+  assert.equal(digitalFactor.score, null);
+  assert.match(digitalFactor.evidence[0], /status is unknown/);
+});
+test('explicitly confirmed website absence can create a website opportunity', () => {
+  const audit = buildBusinessAudit(sampleLead({ websiteExists: false, contact: { website: null } }));
+  assert.ok(audit.growthIntelligence.opportunities.some((item) => item.title.includes('Establish a measurable digital conversion channel')));
+});

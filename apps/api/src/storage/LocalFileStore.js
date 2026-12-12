@@ -28,7 +28,7 @@ export class LocalFileStore {
 
   async initialize() {
     await fs.mkdir(this.root, { recursive: true });
-    for (const directory of ['leads', 'businesses', 'markets', 'trends', 'predictions', 'opportunities', 'reports', 'metadata', 'backups', 'api-keys']) {
+    for (const directory of ['leads', 'businesses', 'markets', 'trends', 'predictions', 'opportunities', 'reports', 'metadata', 'backups', 'api-keys', 'website-audits']) {
       await fs.mkdir(this.resolve(directory), { recursive: true });
     }
     const versionPath = this.resolve('metadata/schema-version.json');

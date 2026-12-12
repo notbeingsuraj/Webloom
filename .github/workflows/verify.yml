@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/local-first-intelligence
+      - fix/**
 
 permissions:
   contents: write
