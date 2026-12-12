@@ -82,15 +82,19 @@ class BrandStrategyService {
         }),
       );
 
-      await AIService.logAICall({
-        requestId: options.requestId || null,
-        businessId: options.businessId || null,
-        model: 'reasoning',
-        promptVersion: 'brand-strategy-v1',
-        tokens: null,
-        latency: null,
-        error: error?.message,
-      });
+      try {
+        await AIService.logAICall({
+          requestId: options.requestId || null,
+          businessId: options.businessId || null,
+          model: 'reasoning',
+          promptVersion: 'brand-strategy-v1',
+          tokens: null,
+          latency: null,
+          error: error?.message,
+        });
+      } catch (loggingError) {
+        console.warn('[BrandStrategy] Could not persist AI failure telemetry:', loggingError.message);
+      }
 
       // Preserve the diagnosis. Flattening to a bare Error discarded the
       // category, the HTTP status and the per-provider attempt trail, which is
