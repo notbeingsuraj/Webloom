@@ -356,13 +356,13 @@ export default function LeadDetail() {
               </div>
               <div className="mt-4 flex flex-wrap gap-2 text-xs">
                 {[
-                  ['Phone', !!lead?.contact?.phone],
-                  ['Website', !!lead?.contact?.website],
-                  ['Address', !!lead?.location?.address],
-                  ['Opening hours', !!lead?.businessData?.openingHours],
-                  ['Category', !!lead?.businessCategory],
-                ].map(([label, available]) => (
-                  <span key={String(label)} className={`rounded-full px-3 py-1.5 ${available ? 'bg-verified/10 text-verified' : 'bg-secondary text-muted-foreground'}`}>
+                  { label: 'Phone', available: !!lead?.contact?.phone },
+                  { label: 'Website', available: !!lead?.contact?.website },
+                  { label: 'Address', available: !!lead?.location?.address },
+                  { label: 'Opening hours', available: !!lead?.businessData?.openingHours },
+                  { label: 'Category', available: !!lead?.businessCategory },
+                ].map(({ label, available }) => (
+                  <span key={label} className={`rounded-full px-3 py-1.5 ${available ? 'bg-verified/10 text-verified' : 'bg-secondary text-muted-foreground'}`}>
                     {available ? '✓' : '–'} {label}
                   </span>
                 ))}
