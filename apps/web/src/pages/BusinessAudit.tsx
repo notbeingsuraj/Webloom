@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, BarChart3, Building2, CheckCircle2, Download, FileText, ShieldAlert, TrendingUp } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BarChart3, CheckCircle2, FileText, ShieldAlert, TrendingUp } from 'lucide-react';
 import api from '../services/api';
 import usePageMetadata from '../hooks/usePageMetadata';
 
