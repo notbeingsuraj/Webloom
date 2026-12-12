@@ -99,6 +99,12 @@ export function analyzeWebsiteHtml(html,finalUrl,headers={}) {
   const canonical=attr(canonicalTag,'href');
   const jsonLd=/<script\b[^>]*type\s*=\s*["']application\/ld\+json["']/i.test(source);
   const lang=attr(source.match(/<html\b[^>]*>/i)?.[0],'lang');
+  const robotsTag=metas.find(t=>/^robots$/i.test(attr(t,'name')));
+  const robotsContent=attr(robotsTag,'content').toLowerCase();
+  const xRobots=String(headers['x-robots-tag']||'').toLowerCase();
+  const noindex=/(^|[,\\s])noindex([,\\s]|$)/.test(robotsContent)||/(^|[,\\s])noindex([,\\s]|$)/.test(xRobots);
+  let canonicalExternal=false;
+  if(canonical){try{canonicalExternal=new URL(canonical,finalUrl).origin!==new URL(finalUrl).origin;}catch{canonicalExternal=true;}}
   const mixed=finalUrl.startsWith('https:')&&/(?:src|href)\s*=\s*["']http:\/\//i.test(source);
   const readable=textContent(source).length;
   const checks=[
