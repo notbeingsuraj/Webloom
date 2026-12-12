@@ -29,10 +29,10 @@ class BrandStrategyService {
         model: 'reasoning',
         schema: true,
         temperature: 0.7,
-        maxTokens: 6000,
+        maxTokens: 3500,
         // Keep a failed single-provider brand request from holding the full
         // lead-analysis request open for the global 90-second AI budget.
-        totalBudgetMs: 35000,
+        totalBudgetMs: 90000,
         systemPrompt: `You are a senior brand strategist and local-business growth consultant. Analyze the supplied business information. Your objective is to determine the commercial and branding DNA of the business. Return strict JSON following the structure with fields: businessIdentity, audience, customerIntent, painPoints, purchaseTriggers, services, competitiveAdvantages, trustSignals, brandPersonality, toneOfVoice, visualDirection, positioning, websiteObjectives, conversionStrategy, strategicRecommendations, confidence. IMPORTANT: Return ONLY valid JSON. No markdown, no explanations, no extra text.`,
       });
 
