@@ -33,13 +33,20 @@ test('normalizes optional DNA sections without inventing factual claims', () => 
     audience: { primary: 'Local breakfast customers' },
     positioning: { statement: 'For local breakfast customers, North Star Cafe is a neighborhood cafe.' },
     conversionStrategy: { primaryCTA: { text: 'View the menu' } },
-    services: { core: ['Coffee'] },
-    trustSignals: [{ signal: 'award', value: 'unverified', verified: false }, { signal: 'rating', value: '4.4', verified: true }],
+    services: { core: ['Coffee', 'Premium catering'] },
+    competitiveAdvantages: [{ advantage: 'Best cafe in the city', verified: true, evidence: 'No source supports this claim.' }],
+    trustSignals: [
+      { signal: 'award', value: 'unverified', verified: false },
+      { signal: 'rating', value: '99', verified: true },
+      { signal: 'rating', value: '4.4', verified: true },
+    ],
   }, canonical, context);
   assert.equal(output.businessIdentity.name, 'North Star Cafe');
   assert.equal(output.businessIdentity.category, 'Cafe');
   assert.equal(output.audience.primary.segment, 'Local breakfast customers');
   assert.deepEqual(output.customerIntent, []);
+  assert.deepEqual(output.services.core, ['Coffee']);
+  assert.equal(output.competitiveAdvantages[0].verified, false);
   assert.equal(output.trustSignals.length, 1);
   assert.equal(output.conversionStrategy.primaryCTA.action, 'View the menu');
 });
