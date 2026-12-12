@@ -770,7 +770,8 @@ export async function extractWithAIFallback({ evidenceText = null, sourceUrl = n
       model: 'reasoning',
       schema,
       temperature: 0,
-      maxTokens: 2000,
+      maxTokens: 1600,
+      totalBudgetMs: 8000,
       systemPrompt:
         'You extract business fields ONLY when the evidence explicitly contains them. ' +
         'Never invent, infer, or complete values. Use exact evidence snippets. Return strict JSON only.',
