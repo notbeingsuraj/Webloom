@@ -57,7 +57,7 @@ router.get('/ai', async (req, res) => {
 
     if (provider) {
       // Single provider detailed health
-      health = await aiService.getProviderHealth(provider);
+      health = await aiService.getProviderHealth(provider, { force });
       return res.json({ success: true, data: health });
     }
 
@@ -78,8 +78,8 @@ router.get('/ai', async (req, res) => {
         order: { primary: health.primary, secondary: health.secondary, fallback: health.fallback },
         policy: { timeoutMs: health.timeoutMs, maxRetries: health.maxRetries },
         providers: health.providers,
-        capabilities: health.capabilities,
-        telemetry: health.telemetry,
+        usableProviders: health.usableProviders,
+        configuredProviders: health.configuredProviders,
       },
     });
   } catch (error) {
