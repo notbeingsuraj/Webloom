@@ -102,7 +102,7 @@ export const config = {
         apiKey: process.env.NVIDIA_API_KEY || null,
         baseUrl: process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1',
         model: process.env.NVIDIA_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b',
-        timeoutMs: parseInt(process.env.NVIDIA_TIMEOUT_MS) || 60000,
+        timeoutMs: parseInt(process.env.NVIDIA_TIMEOUT_MS) || 90000,
         // Per-operation model overrides
         operationModels: {
           extraction: process.env.NVIDIA_EXTRACTION_MODEL || null,
