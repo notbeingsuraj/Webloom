@@ -320,7 +320,7 @@ export const config = {
     maxResults: parseInt(process.env.GOOGLE_MAPS_SCRAPER_MAX_RESULTS) || 100,
     jobRetries: parseInt(process.env.GOOGLE_MAPS_SCRAPER_JOB_RETRIES) || 2,
     emailExtraction: process.env.GOOGLE_MAPS_SCRAPER_EMAIL_EXTRACTION === 'true',
-    extraReviews: process.env.GOOGLE_MAPS_SCRAPER_EXTRA_REVIEWS === 'true',
+    extraReviews: process.env.GOOGLE_MAPS_SCRAPER_EXTRA_REVIEWS !== 'false',
     binaryPath: process.env.GOOGLE_MAPS_SCRAPER_BIN || null,
     dataDir: process.env.GOOGLE_MAPS_SCRAPER_DATA_DIR || `${process.env.WEBLOOM_DATA_DIR || './data'}/google-maps-scraper`,
   },
