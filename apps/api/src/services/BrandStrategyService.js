@@ -1,6 +1,7 @@
 import AIService from './AIService.js';
 import { buildBrandStrategyPrompt } from '../prompts/brandStrategy.js';
 import CanonicalBusinessProfileService from './CanonicalBusinessProfileService.js';
+import { buildBrandStrategyContext, normalizeBrandStrategy } from './BrandStrategyOutput.js';
 
 /**
  * Brand Strategy Service
@@ -9,130 +10,128 @@ import CanonicalBusinessProfileService from './CanonicalBusinessProfileService.j
 
 class BrandStrategyService {
   async generateBrandDNA(normalizedBusinessData, options = {}) {
-    try {
-      const startTime = Date.now();
-      
-      // P1.5: Validate using canonical projection — business identity must exist
-      // in the canonical layer. The full intelligence shape is still passed to the
-      // AI prompt builder for complete context (trustSignals, facts, unknowns, etc.).
-      const canonical = CanonicalBusinessProfileService.fromEntityData({
-        record: normalizedBusinessData,
-      });
-      if (!canonical.identity.name) {
-        throw new Error('Valid normalized business data is required');
+    const startTime = Date.now();
+    const canonical = CanonicalBusinessProfileService.fromEntityData({
+      record: normalizedBusinessData,
+    });
+
+    if (!canonical.identity.name) {
+      throw new Error('Valid normalized business data is required');
+    }
+
+    const context = buildBrandStrategyContext(normalizedBusinessData, canonical);
+    const prompt = buildBrandStrategyPrompt(context);
+    const systemPrompt = [
+      'You are a senior brand strategist for local businesses.',
+      'Return one complete JSON object only. No markdown fences or commentary.',
+      'Use only supplied facts for business identity and verified trust signals.',
+      'Clearly distinguish evidence from strategic inference.',
+      'Do not invent certifications, awards, years in business, services, prices, or competitive claims.',
+      'If evidence is unavailable, use null or an empty array.',
+      'Keep every section concise. Prefer 1-3 useful items over long generic lists.',
+      'Required fields: businessIdentity, audience.primary.segment, customerIntent, painPoints,',
+      'purchaseTriggers, services.core, competitiveAdvantages, trustSignals, brandPersonality,',
+      'toneOfVoice, visualDirection, positioning.statement, websiteObjectives,',
+      'conversionStrategy.primaryCTA, strategicRecommendations, confidence.',
+    ].join(' ');
+
+    let brandStrategy = null;
+    let generationError = null;
+    let generationAttempts = 0;
+
+    // A single bounded repair attempt is useful for model output/shape failures.
+    // Provider/auth/quota failures are not retried here; repeating those requests
+    // cannot repair an unavailable NVIDIA endpoint or an exhausted account.
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      generationAttempts = attempt;
+      try {
+        const raw = await AIService.generate({
+          prompt: attempt === 1
+            ? prompt
+            : `${prompt}\n\nREPAIR REQUIREMENT: Your previous response was incomplete or invalid. Return a complete JSON object now. Ensure audience.primary.segment, positioning.statement, and conversionStrategy.primaryCTA.text/action are non-empty. Keep arrays concise and include every required top-level section.`,
+          model: 'reasoning',
+          schema: true,
+          temperature: 0.2,
+          maxTokens: attempt === 1 ? 5200 : 4200,
+          totalBudgetMs: attempt === 1 ? 90000 : 60000,
+          systemPrompt,
+        });
+
+        brandStrategy = normalizeBrandStrategy(raw, canonical);
+        this.validateBrandStrategy(brandStrategy);
+        generationError = null;
+        break;
+      } catch (error) {
+        generationError = error;
+        const attemptErrors = Array.isArray(error?.attempts)
+          ? error.attempts.map((item) => item.error || item.category)
+          : [];
+        const isOutputFailure =
+          error?.category === 'INVALID_RESPONSE' ||
+          error?.category === 'INVALID_SCHEMA' ||
+          attemptErrors.some((category) => category === 'INVALID_RESPONSE' || category === 'INVALID_SCHEMA') ||
+          /^Business DNA output/.test(error?.message || '');
+
+        if (attempt === 1 && isOutputFailure) {
+          console.warn('[BrandStrategy] Model output invalid; retrying once with bounded repair prompt.', {
+            category: error?.category || attemptErrors[0] || 'OUTPUT_VALIDATION',
+            provider: error?.provider || 'nvidia',
+          });
+          continue;
+        }
+        throw error;
       }
+    }
 
-      const prompt = buildBrandStrategyPrompt(normalizedBusinessData);
-      
-      const brandStrategy = await AIService.generate({
-        prompt,
-        model: 'reasoning',
-        schema: true,
-        temperature: 0.7,
-        maxTokens: 3500,
-        // Keep a failed single-provider brand request from holding the full
-        // lead-analysis request open for the global 90-second AI budget.
-        totalBudgetMs: 90000,
-        systemPrompt: `You are a senior brand strategist and local-business growth consultant. Analyze the supplied business information. Your objective is to determine the commercial and branding DNA of the business. Return strict JSON following the structure with fields: businessIdentity, audience, customerIntent, painPoints, purchaseTriggers, services, competitiveAdvantages, trustSignals, brandPersonality, toneOfVoice, visualDirection, positioning, websiteObjectives, conversionStrategy, strategicRecommendations, confidence. IMPORTANT: Return ONLY valid JSON. No markdown, no explanations, no extra text.`,
-      });
+    if (!brandStrategy) throw generationError || new Error('Business DNA generation returned no usable result');
 
-      const latency = Date.now() - startTime;
-      this.validateBrandStrategy(brandStrategy);
-
+    const latency = Date.now() - startTime;
+    try {
       await AIService.logAICall({
         requestId: options.requestId || null,
         businessId: options.businessId || null,
         model: 'reasoning',
-        promptVersion: 'brand-strategy-v1',
+        promptVersion: 'brand-strategy-v2',
         tokens: null,
         latency,
         error: null,
       });
-
-      return {
-        ...brandStrategy,
-        metadata: {
-          generatedAt: new Date().toISOString(),
-          version: 'v1',
-          latency,
-          sourceDataQuality: this.assessDataQuality(normalizedBusinessData),
-        },
-      };
-    } catch (error) {
-      // Never log the raw error: axios errors carry `config.headers`, so this
-      // line used to print the provider API key into the log on every failure.
-      // The AIError taxonomy already summarizes the failure without secrets.
-      const category = error?.category || error?.providerError?.category || 'UNKNOWN';
-      console.error(
-        `Brand strategy generation error [${category}]:`,
-        error?.safeMessage || error?.message || 'unknown error',
-        JSON.stringify({
-          httpStatus: error?.httpStatus ?? null,
-          provider: error?.provider ?? 'nvidia',
-          model: error?.model ?? null,
-          attempts: Array.isArray(error?.attempts)
-            ? error.attempts.map((attempt) => ({
-                category: attempt.error ?? attempt.category ?? 'UNKNOWN',
-                httpStatus: attempt.httpStatus ?? null,
-                latencyMs: attempt.latencyMs ?? null,
-                message: attempt.safeMessage ?? null,
-              }))
-            : [],
-        }),
-      );
-
-      await AIService.logAICall({
-        requestId: options.requestId || null,
-        businessId: options.businessId || null,
-        model: 'reasoning',
-        promptVersion: 'brand-strategy-v1',
-        tokens: null,
-        latency: null,
-        error: error?.message,
-      });
-
-      // Preserve the diagnosis. Flattening to a bare Error discarded the
-      // category, the HTTP status and the per-provider attempt trail, which is
-      // why "brand DNA is broken" could not be told apart from "the account is
-      // out of credit" anywhere downstream.
-      const failure = new Error(`Failed to generate brand strategy: ${error?.message || 'unknown error'}`);
-      failure.name = error?.name || 'Error';
-      failure.category = category;
-      failure.provider = error?.provider || null;
-      failure.model = error?.model || null;
-      failure.httpStatus = error?.httpStatus ?? null;
-      failure.operation = 'brand';
-      if (error?.attempts) failure.attempts = error.attempts;
-      if (error?.cause) failure.cause = error.cause;
-      throw failure;
+    } catch (telemetryError) {
+      // Telemetry must never turn a successfully generated DNA into a failure.
+      console.warn('[BrandStrategy] AI call telemetry write failed:', telemetryError?.message || 'unknown error');
     }
+
+    return {
+      ...brandStrategy,
+      metadata: {
+        generatedAt: new Date().toISOString(),
+        version: 'v2',
+        latency,
+        generationAttempts,
+        sourceDataQuality: this.assessDataQuality(normalizedBusinessData),
+      },
+    };
   }
 
   validateBrandStrategy(strategy) {
-    const requiredFields = [
-      'businessIdentity',
-      'audience',
-      'customerIntent',
-      'painPoints',
-      'services',
-      'trustSignals',
-      'brandPersonality',
-      'positioning',
-      'conversionStrategy',
-    ];
-
-    for (const field of requiredFields) {
-      if (!strategy[field]) {
-        throw new Error(`Missing required field: ${field}`);
+    if (!strategy || typeof strategy !== 'object' || Array.isArray(strategy)) {
+      throw new Error('Business DNA output must be a JSON object');
+    }
+    const requiredObjects = ['businessIdentity', 'audience', 'services', 'brandPersonality', 'positioning', 'conversionStrategy'];
+    for (const field of requiredObjects) {
+      if (!strategy[field] || typeof strategy[field] !== 'object' || Array.isArray(strategy[field])) {
+        throw new Error(`Business DNA output is missing required object: ${field}`);
       }
     }
-
-    if (!strategy.audience.primary) throw new Error('Missing primary audience');
-    if (!strategy.services.core || !Array.isArray(strategy.services.core)) {
-      throw new Error('Invalid services structure');
+    if (!strategy.audience.primary?.segment) throw new Error('Business DNA output is missing primary audience segment');
+    if (!strategy.positioning.statement) throw new Error('Business DNA output is missing positioning statement');
+    if (!strategy.conversionStrategy.primaryCTA?.text || !strategy.conversionStrategy.primaryCTA?.action) {
+      throw new Error('Business DNA output is missing a usable primary CTA');
     }
-    if (!strategy.conversionStrategy.primaryCTA) throw new Error('Missing primary CTA');
-
+    if (!Array.isArray(strategy.services.core)) throw new Error('Business DNA output has invalid services.core');
+    for (const field of ['customerIntent', 'painPoints', 'purchaseTriggers', 'competitiveAdvantages', 'trustSignals', 'websiteObjectives', 'strategicRecommendations']) {
+      if (!Array.isArray(strategy[field])) throw new Error(`Business DNA output has invalid ${field}`);
+    }
     return true;
   }
 
