@@ -58,9 +58,9 @@ const VALID_PROVENANCES = new Set(['observed', 'derived', 'ai_generated']);
  */
 export function isUsableAddress(raw) {
   if (typeof raw !== 'string') return false;
-  const value = raw.replace(/\\s+/g, ' ').trim();
+  const value = raw.replace(/\s+/g, ' ').trim();
   if (value.length < 5 || value.length > 240) return false;
-  if (/https?:\\/\\/|markdown content|google maps url|final url:|drag to change|nearby restaurants|directions|\\b(search|save|send to phone|get app|see photos)\\b/i.test(value)) {
+  if (/https?:\/\/|markdown content|google maps url|final url:|drag to change|nearby restaurants|directions|\b(search|save|send to phone|get app|see photos)\b/i.test(value)) {
     return false;
   }
   return true;
