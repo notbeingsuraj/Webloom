@@ -34,7 +34,7 @@ export default function MarketIntelligence() {
     { label: 'Businesses researched', value: data?.totals.businesses ?? 0, icon: Building2 },
     { label: 'Categories observed', value: data?.totals.categories ?? 0, icon: BarChart3 },
     { label: 'Locations covered', value: data?.totals.locations ?? 0, icon: MapPin },
-    { label: 'Potential opportunities', value: data?.totals.opportunities ?? 0, icon: TrendingUp },
+    { label: 'Identified opportunities', value: data?.totals.opportunities ?? 0, icon: TrendingUp },
     { label: 'Reviews analysed', value: sentiment.data?.reviewsAnalysed ?? 0, icon: Sparkles },
     { label: 'Average rating', value: data?.quality.averageRating ?? '—', icon: ShieldAlert }
   ];
@@ -109,7 +109,7 @@ export default function MarketIntelligence() {
 
       <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <div className="wl-card overflow-hidden">
-          <div className="border-b border-border px-5 py-4"><p className="wl-eyebrow">Prospecting signals</p><h2 className="mt-1 text-lg font-semibold text-foreground">Opportunity finder</h2></div>
+          <div className="border-b border-border px-5 py-4"><p className="wl-eyebrow">Business audit signals</p><h2 className="mt-1 text-lg font-semibold text-foreground">Portfolio opportunity signals</h2></div>
           <div className="divide-y divide-border">
             {(opportunities.data || []).slice(0, 8).map((item: any) => (
               <div key={item.id} className="flex items-center justify-between gap-4 px-5 py-4">
@@ -117,7 +117,7 @@ export default function MarketIntelligence() {
                 <div className="shrink-0 text-right"><p className="font-display text-xl font-semibold tabular-nums text-foreground">{item.score}</p><p className="text-[10px] uppercase tracking-wider text-muted-foreground">{item.priority}</p></div>
               </div>
             ))}
-            {!opportunities.isLoading && !(opportunities.data || []).length && <p className="p-8 text-center text-sm text-muted-foreground">No saved businesses to score yet.</p>}
+            {!opportunities.isLoading && !(opportunities.data || []).length && <p className="p-8 text-center text-sm text-muted-foreground">Add businesses to your portfolio to build an evidence-backed comparison.</p>}
           </div>
         </div>
         <div className="wl-card p-5">
