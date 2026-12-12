@@ -7,7 +7,7 @@ import Button from '../components/ui/Button';
 import usePageMetadata from '../hooks/usePageMetadata';
 
 export default function PredictiveAnalytics() {
-  usePageMetadata({ title: 'Webloom | Predictive Analytics', description: 'Evidence-based review growth forecasts from locally saved business history.', noindex: true });
+  usePageMetadata({ title: 'Webloom | Growth & Risk Forecasts', description: 'Directional forecasts from timestamped business history and transparent statistical models.', noindex: true });
   const queryClient = useQueryClient();
   const [businessId, setBusinessId] = useState('');
   const [horizonDays, setHorizonDays] = useState(30);
@@ -29,8 +29,8 @@ export default function PredictiveAnalytics() {
   return <div className="space-y-6">
     <header className="wl-card p-6">
       <p className="wl-eyebrow">Deterministic statistical models</p>
-      <h1 className="mt-2 text-3xl font-semibold tracking-[-0.06em] text-foreground">Predictive analytics</h1>
-      <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Forecast review-count direction from timestamped business snapshots. Webloom requires at least three observations and does not invent confidence intervals when the history is too small.</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-[-0.06em] text-foreground">Growth & risk forecasts</h1>
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Forecast public review-count direction from timestamped business snapshots. This is a reputation momentum proxy, not a revenue forecast. Webloom requires at least three observations and does not invent confidence intervals when the history is too small.</p>
     </header>
 
     <section className="wl-card p-5">
