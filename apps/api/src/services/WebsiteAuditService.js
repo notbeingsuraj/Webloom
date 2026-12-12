@@ -102,11 +102,39 @@ export function analyzeWebsiteHtml(html,finalUrl,headers={}) {
   const robotsTag=metas.find(t=>/^robots$/i.test(attr(t,'name')));
   const robotsContent=attr(robotsTag,'content').toLowerCase();
   const xRobots=String(headers['x-robots-tag']||'').toLowerCase();
-  const noindex=/(^|[,\\s])noindex([,\\s]|$)/.test(robotsContent)||/(^|[,\\s])noindex([,\\s]|$)/.test(xRobots);
+  const noindex=(robotsContent+','+xRobots).split(/[,\\s]+/).includes('noindex');
   let canonicalExternal=false;
   if(canonical){try{canonicalExternal=new URL(canonical,finalUrl).origin!==new URL(finalUrl).origin;}catch{canonicalExternal=true;}}
   const mixed=finalUrl.startsWith('https:')&&/(?:src|href)\s*=\s*["']http:\/\//i.test(source);
   const readable=textContent(source).length;
+  const controls=source.match(/<(?:input|select|textarea)\\b[^>]*>/gi)||[];
+  const labels=source.match(/<label\\b[^>]*>/gi)||[];
+  const labelledIds=new Set(labels.map(tag=>attr(tag,'for')).filter(Boolean));
+  const formControls=controls.filter(tag=>!/^hidden$/i.test(attr(tag,'type'))&&!/^(submit|button|reset)$/i.test(attr(tag,'type')));
+  const unlabeledControls=formControls.filter(tag=>{
+    const id=attr(tag,'id');
+    return !attr(tag,'aria-label')&&!attr(tag,'aria-labelledby')&&!(id&&labelledIds.has(id));
+  }).length;
+  const buttons=source.match(/<button\\b[^>]*>[\\s\\S]*?<\\/button>/gi)||[];
+  const unlabeledButtons=buttons.filter(tag=>{
+    const opening=tag.match(/^<button\\b[^>]*>/i)?.[0]||'';
+    const inner=tag.replace(/^<button\\b[^>]*>/i,'').replace(/<\\/button>$/i,'');
+    const name=textContent(inner)||images.some(image=>attr(image,'alt'));
+    return !name&&!attr(opening,'aria-label')&&!attr(opening,'title');
+  }).length;
+  const hasMain=/<main\\b|role\\s*=\\s*["']main["']/i.test(source);
+  const headingLevels=(source.match(/<h[1-6]\\b/gi)||[]).map(tag=>Number(tag.match(/h([1-6])/i)[1]));
+  const headingSkips=headingLevels.slice(1).filter((level,index)=>level-headingLevels[index]>1).length;
+  const accessibilitySignals={
+    scope:'static_html_heuristics',
+    formControls:formControls.length,
+    unlabeledFormControls:unlabeledControls,
+    buttons:buttons.length,
+    unlabeledButtons,
+    hasMainLandmark:hasMain,
+    headingLevelSkips:headingSkips,
+    disclaimer:'These source-level heuristics are not a WCAG conformance audit. Keyboard behaviour, computed contrast, accessible-name computation and rendered states require a browser-based audit.'
+  };
   const checks=[
     finding('https','HTTPS enabled','high',finalUrl.startsWith('https:')?'pass':'fail',finalUrl.startsWith('https:')?'Final page uses HTTPS.':'Final page uses HTTP.','Serve the site over HTTPS and redirect HTTP to HTTPS.'),
     finding('title','Page title','high',title.length>=10&&title.length<=60?'pass':title?'warning':'fail',title?'Title length: '+title.length+' characters.':'No title element found.','Add a unique, descriptive title of roughly 10–60 characters.'),
@@ -115,6 +143,10 @@ export function analyzeWebsiteHtml(html,finalUrl,headers={}) {
     finding('h1','Primary heading','medium',h1===1?'pass':h1===0?'fail':'warning',h1+' H1 elements found.','Use one clear primary H1 that describes the page.'),
     finding('images-alt','Image alternative text','medium',missingAlt===0?'pass':'warning',missingAlt+' of '+images.length+' images have no alt attribute or an empty alt value.','Add meaningful alt text to informative images; use empty alt only for decorative images.'),
     finding('canonical','Canonical URL','low',canonical?(canonicalExternal?'warning':'pass'):'warning',canonical?'Canonical URL is set to '+canonical+'.':'No canonical link was found.','Add a canonical URL when duplicate or parameterized page variants exist; keep it on the intended canonical host.'),
+    finding('form-labels','Form control labels','medium',unlabeledControls===0?'pass':'warning',unlabeledControls+' of '+formControls.length+' form controls lack a detectable label association.','Associate every input, select and textarea with a visible label or accessible name.'),
+    finding('button-names','Button accessible names','medium',unlabeledButtons===0?'pass':'warning',unlabeledButtons+' of '+buttons.length+' buttons lack a detectable accessible name.','Give each button a meaningful text label or aria-label.'),
+    finding('main-landmark','Main landmark','low',hasMain?'pass':'warning',hasMain?'A main landmark was detected.':'No main landmark was detected.','Use one main landmark for the primary page content.'),
+    finding('heading-order','Heading hierarchy','low',headingSkips===0?'pass':'warning',headingSkips+' heading level jumps were detected.','Keep heading levels in a logical hierarchy without skipping levels.'),
     finding('indexability','Search indexability','high',noindex?'fail':'pass',noindex?'A noindex directive was detected.':robotsContent||xRobots?'No noindex directive was detected in the available robots signals.':'No noindex directive was detected.','Remove noindex only if this page is intended to appear in search results.'),
     finding('structured-data','Structured data','medium',jsonLd?'pass':'warning',jsonLd?'JSON-LD structured data is present.':'No JSON-LD structured data was found.','Add accurate Schema.org JSON-LD appropriate to the business and page.'),
     finding('language','Document language','low',lang?'pass':'warning',lang?'Document language is "'+lang+'".':'The HTML element has no lang attribute.','Set the correct lang attribute on the HTML element.'),
@@ -135,7 +167,7 @@ export function analyzeWebsiteHtml(html,finalUrl,headers={}) {
     summary:{passed:checks.filter(x=>x.status==='pass').length,warnings:checks.filter(x=>x.status==='warning').length,failed:checks.filter(x=>x.status==='fail').length,total:checks.length},
     findings:checks,
     limitations:['Only the initial HTML response was inspected; linked pages and assets were not crawled.','JavaScript-rendered content may not be represented in the received HTML.','Performance, Core Web Vitals, accessibility conformance and search rankings were not measured.','Security header checks are configuration signals, not a penetration test.'],
-    metadata:{auditedAt:new Date().toISOString(),version:'1.0.0',contentLength:Buffer.byteLength(source),title,descriptionPresent:Boolean(description),hasViewport:viewport,h1Count:h1,imageCount:images.length,imagesMissingAlt:missingAlt,linkCount:links.length,emptyLinkCount:emptyLinks,hasCanonical:Boolean(canonical),hasJsonLd:jsonLd,lang:lang||null,mixedContent:mixed,noindex,robotsMeta:robotsContent||null,xRobotsTag:xRobots||null,canonicalExternal}
+    metadata:{auditedAt:new Date().toISOString(),version:'1.1.0',contentLength:Buffer.byteLength(source),title,descriptionPresent:Boolean(description),hasViewport:viewport,h1Count:h1,imageCount:images.length,imagesMissingAlt:missingAlt,linkCount:links.length,emptyLinkCount:emptyLinks,hasCanonical:Boolean(canonical),hasJsonLd:jsonLd,lang:lang||null,mixedContent:mixed,noindex,robotsMeta:robotsContent||null,xRobotsTag:xRobots||null,canonicalExternal,accessibility:accessibilitySignals}
   };
 }
 class WebsiteAuditService {
