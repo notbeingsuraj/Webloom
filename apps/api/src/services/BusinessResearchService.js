@@ -970,9 +970,23 @@ class BusinessResearchService {
     providerTrace.officialWebsite = await timeStage('official_website', () => this._enrichFromOfficialWebsite(profile, sourceUrl));
 
     // --- LEVEL 4: AI enrichment of gaps (does not overwrite high-confidence data) ---
-    if (this._hasGaps(profile)) {
+    // Do not ask a language model to invent a business profile when every
+    // external acquisition source failed. URL-derived identity is useful, but
+    // it is not evidence for services, contact details, or operating facts.
+    const sourceProvenance = profile.getProvenanceBreakdown();
+    const hasNonAiSourceEvidence = (
+      (sourceProvenance.verified || 0) +
+      (sourceProvenance.discovered || 0) +
+      (sourceProvenance.user_provided || 0)
+    ) > 0;
+    if (this._hasGaps(profile) && hasNonAiSourceEvidence) {
       await timeStage('ai_enrichment', () => this._enrichMissingWithAI(profile, sourceUrl));
-      providerTrace.aiEnrichment = true;
+      providerTrace.aiEnrichment = 'attempted';
+    } else if (this._hasGaps(profile)) {
+      providerTrace.aiEnrichment = 'skipped_no_source_evidence';
+      if (config?.debugBusinessAnalysis) {
+        console.info('[BusinessResearchService] Skipping AI enrichment: no verified, discovered, or user-provided source evidence.');
+      }
     }
 
     // --- LEVEL 5: validation ---
