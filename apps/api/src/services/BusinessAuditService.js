@@ -211,7 +211,7 @@ export function buildBusinessAudit(lead, options = {}) {
 
 export function buildFinancialScenario(inputs = {}) {
   const required = ['monthlyTransactions', 'averageTransactionValue', 'grossMarginPercent', 'monthlyOperatingCosts'];
-  const missing = required.filter((key) => !Number.isFinite(Number(inputs[key])) || Number(inputs[key]) < 0);
+  const missing = required.filter((key) => inputs[key] === null || inputs[key] === undefined || inputs[key] === '' || !Number.isFinite(Number(inputs[key])) || Number(inputs[key]) < 0);
   if (missing.length) return { status: 'INPUT_REQUIRED', missing, note: 'Provide non-negative monthly transactions, average transaction value, gross margin percentage and monthly operating costs.' };
   const transactions = Number(inputs.monthlyTransactions);
   const averageValue = Number(inputs.averageTransactionValue);
