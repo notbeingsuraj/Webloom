@@ -167,7 +167,11 @@ class BusinessProfile {
     
     // Check for conflict before potentially overwriting
     const isNewValue = !sameFieldValue(value, current?.value);
-    const hasExistingValue = current?.value != null;
+    const currentValueIsEmpty = current?.value == null
+      || current?.value === ''
+      || (Array.isArray(current?.value) && current.value.length === 0)
+      || (current?.value && typeof current.value === 'object' && !Array.isArray(current.value) && Object.keys(current.value).length === 0);
+    const hasExistingValue = !currentValueIsEmpty;
     
     // Create source if sourceInfo provided
     let sourceId = null;
