@@ -19,6 +19,45 @@
 
 import { Evidence, Source, Claim, Conflict, SourceIndependenceAnalyzer } from './EvidenceModels.js';
 
+/**
+ * Compare structured field values by content rather than object identity.
+ * Provider adapters allocate fresh objects on every extraction; reference
+ * equality incorrectly reports identical hours/maps as conflicting.
+ */
+function stableValue(value) {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, stableValue(value[key])]));
+  }
+  return value;
+}
+
+function sameFieldValue(left, right) {
+  if (Object.is(left, right)) return true;
+  if (left == null || right == null || typeof left !== 'object' || typeof right !== 'object') return false;
+  try {
+    return JSON.stringify(stableValue(left)) === JSON.stringify(stableValue(right));
+  } catch {
+    return false;
+  }
+}
+
+function normalizeProfileFieldValue(path, value) {
+  if (path === 'identity.categories') {
+    const items = Array.isArray(value) ? value : (typeof value === 'string' ? [value] : []);
+    return [...new Set(items.map((item) => String(item || '').trim()).filter(Boolean))];
+  }
+  if (path === 'hours' && value && typeof value === 'object' && !Array.isArray(value)) {
+    const unwrapped = value.value && typeof value.value === 'object' && !Array.isArray(value.value)
+      ? value.value
+      : value;
+    return Object.fromEntries(Object.entries(unwrapped)
+      .filter(([day, hours]) => ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].includes(day.toLowerCase()) && hours != null && hours !== '')
+      .map(([day, hours]) => [day.toLowerCase(), typeof hours === 'string' ? hours : stableValue(hours)]));
+  }
+  return value;
+}
+
 class BusinessProfile {
   constructor() {
     this.data = {
@@ -84,6 +123,7 @@ class BusinessProfile {
   }
 
   set(path, value, provenance, confidence, sourceInfo = {}) {
+    value = normalizeProfileFieldValue(path, value);
     // Hard boundary: never persist a Google Maps page dump as a business
     // address, regardless of which upstream extractor supplied it.
     if (path === 'location.full_address' || path === 'identity.address') {
@@ -126,7 +166,7 @@ class BusinessProfile {
     const newPriority = provenancePriority[provenance] ?? 0;
     
     // Check for conflict before potentially overwriting
-    const isNewValue = value !== current?.value;
+    const isNewValue = !sameFieldValue(value, current?.value);
     const hasExistingValue = current?.value != null;
     
     // Create source if sourceInfo provided
@@ -294,7 +334,12 @@ class BusinessProfile {
     this.conflictStore.set(conflictId, conflict);
     
     // Log conflict for observability
-    console.warn(`[BusinessProfile] Conflict detected on ${path}: "${oldValue}" vs "${newValue}"${winner ? ` → ${winner} wins (${resolutionReason})` : ''}`);
+    const summarize = (value) => {
+      if (value == null) return 'null';
+      if (typeof value === 'string') return value.slice(0, 120);
+      try { return JSON.stringify(value).slice(0, 240); } catch { return '[unserializable]'; }
+    };
+    console.warn(`[BusinessProfile] Conflict detected on ${path}: ${summarize(oldValue)} vs ${summarize(newValue)}${winner ? ` → ${winner} wins (${resolutionReason})` : ''}`);
   }
 
   /**
@@ -459,7 +504,7 @@ class BusinessProfile {
       if (sourceData.business.category) this.set('identity.category', sourceData.business.category, provenance, defaultConfidence, { sourceUrl: sourceData.metadata?.sourceUrl });
       if (sourceData.business.business_type) this.set('identity.business_type', sourceData.business.business_type, provenance, defaultConfidence, { sourceUrl: sourceData.metadata?.sourceUrl });
       if (sourceData.business.description) this.set('identity.description', sourceData.business.description, provenance, defaultConfidence, { sourceUrl: sourceData.metadata?.sourceUrl });
-      if (sourceData.business.categories) this.set('identity.categories', sourceData.business.categories, provenance, defaultConfidence, { sourceUrl: sourceData.metadata?.sourceUrl });
+      if (Array.isArray(sourceData.business.categories) ? sourceData.business.categories.length > 0 : typeof sourceData.business.categories === 'string' && sourceData.business.categories.trim().length > 0) this.set('identity.categories', sourceData.business.categories, provenance, defaultConfidence, { sourceUrl: sourceData.metadata?.sourceUrl });
     }
 
     if (sourceData.contact) {
