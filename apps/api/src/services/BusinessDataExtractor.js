@@ -324,7 +324,9 @@ class BusinessDataExtractor {
           'Sec-Fetch-User': '?1',
           'Upgrade-Insecure-Requests': '1',
         },
-        timeout: 5000,
+        // Direct Maps HTML is a last-resort fallback. Keep it short so a
+        // blocked Google response cannot add another multi-second stall.
+        timeout: 2500,
         validateStatus: (status) => status < 500,
       });
 
