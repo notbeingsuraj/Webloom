@@ -599,14 +599,28 @@ class BusinessResearchService {
     const scraperAdapter = new GoogleMapsScraperAdapter();
     const scraperNormalizer = new ScrapingResultNormalizer();
     
-    // Check if scraper is configured and available
-    const scraperHealth = await timeStage('scraper_health', () => scraperAdapter.healthCheck());
+    // A direct /place/ URL already identifies one exact Google Maps entity and
+    // the web extractor can resolve its CID to a static place page. The native
+    // browser scraper routinely stalls on these single-place URLs, adding its
+    // entire 30s timeout before the deterministic CID path even starts. Reserve
+    // the browser scraper for multi-business discovery; do not block exact-place
+    // research on a redundant browser session.
+    const scrapingMode = sourceUrl ? GoogleMapsUrlParser.getScrapingMode(sourceUrl) : 'multi';
+    const skipDirectPlaceScrape = scrapingMode === 'single' && Boolean(sourceUrl);
+    if (skipDirectPlaceScrape) {
+      providerTrace.googleMapsScraper = 'skipped_direct_place_url';
+      if (config?.debugBusinessAnalysis) {
+        console.info('[GoogleMapsScraper] Skipping browser scrape for exact /place/ URL; using CID/web extraction.');
+      }
+    }
+
+    // Check if scraper is configured and available only when discovery needs it.
+    const scraperHealth = skipDirectPlaceScrape
+      ? { healthy: false, status: 'skipped', error: 'Direct place URLs use the CID/web extraction path' }
+      : await timeStage('scraper_health', () => scraperAdapter.healthCheck());
     if (scraperHealth.healthy) {
       try {
         let scraperResults;
-        
-        // Determine scraping mode based on URL type
-        const scrapingMode = sourceUrl ? GoogleMapsUrlParser.getScrapingMode(sourceUrl) : 'multi';
         
         if (scrapingMode === 'single' && sourceUrl) {
           // Single business mode - direct place URL
@@ -723,7 +737,7 @@ class BusinessResearchService {
         providerTrace.googleMapsScraperError = error.message;
         console.error('[GoogleMapsScraper] Extraction failed:', error.message);
       }
-    } else {
+    } else if (!skipDirectPlaceScrape) {
       console.error('Google Maps Scraper unavailable; using fallback extraction.');
       providerTrace.googleMapsScraper = 'unavailable';
       providerTrace.googleMapsScraperError = scraperHealth.error || 'Health check failed';
