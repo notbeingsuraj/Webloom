@@ -6,6 +6,7 @@ import BusinessResearchService from '../services/BusinessResearchService.js';
 import BrandStrategyService from '../services/BrandStrategyService.js';
 import DigitalAuditService from '../services/DigitalAuditService.js';
 import CanonicalBusinessProfileService from '../services/CanonicalBusinessProfileService.js';
+import ReviewIntelligenceService from '../services/ReviewIntelligenceService.js';
 import { localStore } from '../storage/LocalFileStore.js';
 
 const router = express.Router();
@@ -174,6 +175,14 @@ router.post('/', async (req, res, next) => {
       ? extractedData
       : await BusinessResearchService.extractBusinessIntelligence(extractedData);
 
+    // Ensure every acquisition path receives the same deterministic review analysis.
+    if (!businessData.reviewIntelligence) {
+      businessData.reviewIntelligence = ReviewIntelligenceService.analyzeReviews(businessData.reviews || [], {
+        overallRating: businessData.rating ?? businessData.reputation?.rating,
+        overallReviewCount: businessData.reviewCount ?? businessData.reputation?.reviewCount,
+      });
+    }
+
     // Build Business DNA — optional additive enrichment. Extraction has already
     // succeeded (business is valid). If the AI brand-DNA step fails (e.g.
     // transient upstream timeout), we must NOT discard the successful
@@ -279,6 +288,7 @@ router.post('/', async (req, res, next) => {
           unknowns: businessData.unknowns ?? null,
           digitalPresence: businessData.digitalPresence ?? null,
           positioning: businessData.positioning ?? null,
+          reviewIntelligence: businessData.reviewIntelligence ?? null,
           source: businessData.source ?? null,
         },
         brandDNA,
