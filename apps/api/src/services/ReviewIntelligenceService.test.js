@@ -19,6 +19,14 @@ test('calculates review metrics from dated samples and suppresses financial over
   assert.ok(result.topics.some((topic) => topic.topic === 'service'));
 });
 
+test('deduplicates overlapping scraper review arrays before calculating sample metrics', () => {
+  const review = { author: 'A', rating: 5, text: 'Excellent service', date: '2026-12-01T10:00:00Z' };
+  const result = analyzeReviews([review, { ...review }], { asOf: '2026-12-12T12:00:00Z', overallRating: 4.1, overallReviewCount: 100 });
+  assert.equal(result.sample.collected, 1);
+  assert.equal(result.sample.duplicatesRemoved, 1);
+  assert.equal(result.reputation.sampleVsSnapshotDelta, 0.9);
+});
+
 test('does not forecast from a small or undated sample', () => {
   const result = analyzeReviews([{ rating: 5, text: 'good' }, { rating: 1, text: 'bad' }], { asOf: '2026-12-12T12:00:00Z' });
   assert.equal(result.forecast, null);
