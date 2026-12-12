@@ -607,9 +607,8 @@ class AIService {
   /**
    * NEW: Check health of all AI providers.
    */
-  async getAIHealthDetailed() {
-    const orchestrator = await this.getOrchestrator();
-    return orchestrator.healthMonitor.getAllHealth();
+  async getAIHealthDetailed(options = {}) {
+    return aiHealthService.getHealth(options);
   }
 
   /**
@@ -639,17 +638,22 @@ class AIService {
   /**
    * NEW: Get provider health for a specific provider.
    */
-  async getProviderHealth(provider) {
-    const orchestrator = await this.getOrchestrator();
-    return orchestrator.healthMonitor.getDetailedHealth(provider);
+  async getProviderHealth(provider, { force = false } = {}) {
+    const health = await aiHealthService.getHealth({ force });
+    const providerHealth = health.providers?.[provider];
+    if (!providerHealth) {
+      const error = new Error(`Unknown or unconfigured AI provider: ${provider}`);
+      error.statusCode = 404;
+      throw error;
+    }
+    return providerHealth;
   }
 
   /**
    * NEW: Run provider diagnostic.
    */
   async diagnoseProvider(provider) {
-    const orchestrator = await this.getOrchestrator();
-    return orchestrator.healthMonitor.getDetailedHealth(provider);
+    return this.getProviderHealth(provider, { force: true });
   }
 
   /**
