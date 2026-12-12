@@ -613,8 +613,10 @@ class BusinessResearchService {
               },
             });
           } catch (directScrapeError) {
-            if (!/returned no business records/i.test(directScrapeError?.message || '')) throw directScrapeError;
-            console.warn('[GoogleMapsScraper] Exact place lookup returned no records; trying URL-derived search hints.');
+            if (directScrapeError?.code !== 'SCRAPER_EMPTY_RESULTS' && !/returned no business records/i.test(directScrapeError?.message || '')) throw directScrapeError;
+            console.warn('[GoogleMapsScraper] Exact place lookup returned no records; trying URL-derived search hints.', {
+              stderr: directScrapeError?.diagnostics?.stderr?.slice(-800) || null,
+            });
             scraperResults = { businesses: [], totalCount: 0 };
           }
 
