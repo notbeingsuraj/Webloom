@@ -1544,7 +1544,31 @@ class BusinessResearchService {
       }
     } catch (error) {
       // AI enrichment is best-effort; never fail the whole pipeline on it.
-      console.error('[BusinessResearchService] AI enrichment failed (best-effort):', error?.safeMessage || error?.message);
+      // Preserve the provider-level failure trail so local debugging can
+      // distinguish authentication, quota, rate-limit, model, and response errors.
+      const diagnostic = {
+        category: error?.category ?? 'UNKNOWN',
+        provider: error?.provider ?? null,
+        model: error?.model ?? null,
+        httpStatus: error?.httpStatus ?? null,
+        message: error?.safeMessage ?? error?.message ?? 'Unknown AI error',
+        attempts: Array.isArray(error?.attempts)
+          ? error.attempts.map((attempt) => ({
+              provider: attempt.provider ?? null,
+              model: attempt.model ?? null,
+              category: attempt.error ?? attempt.category ?? 'UNKNOWN',
+              httpStatus: attempt.httpStatus ?? null,
+              retryCount: attempt.retryCount ?? 0,
+              latencyMs: attempt.latencyMs ?? null,
+              message: attempt.safeMessage ?? null,
+            }))
+          : [],
+      };
+
+      console.error(
+        '[BusinessResearchService] AI enrichment failed:',
+        JSON.stringify(diagnostic, null, 2),
+      );
     }
   }
 
