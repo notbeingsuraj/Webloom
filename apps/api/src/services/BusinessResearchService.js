@@ -722,6 +722,9 @@ class BusinessResearchService {
 
     // --- LEVEL 3: web-extraction fallback / completion of gaps ---
     let webRecord = null;
+    // Keep the source evidence shared across fallback and reputation stages.
+    // Both stages consume the same Google Maps page; fetching it twice is waste.
+    let sharedGoogleMapsSourceText = null;
     const hasSufficientScraperProfile = Boolean(
       scraperRecord &&
       profile.get('identity.name') &&
@@ -741,6 +744,7 @@ class BusinessResearchService {
         webResult.records.length > 0
       ) {
         webRecord = webResult.records[0];
+        sharedGoogleMapsSourceText = webRecord?.metadata?.sourceText || null;
         providerTrace.webExtraction = 'ok';
         
         // When both Google Maps Scraper and web-extraction records exist, use Entity Resolution
@@ -824,7 +828,7 @@ class BusinessResearchService {
       // Fetch the source text ONLY when we have a URL and fields are still
       // missing. If web extraction already retrieved visible text, reuse it —
       // never double-fetch.
-      let sourceText = webRecord?.metadata?.sourceText || null;
+      let sourceText = sharedGoogleMapsSourceText || webRecord?.metadata?.sourceText || null;
       if (!sourceText && sourceUrl && this._hasGaps(profile)) {
         try {
           const { default: extractor } = await import('./BusinessDataExtractor.js');
@@ -836,6 +840,7 @@ class BusinessResearchService {
             .replace(/\s+/g, ' ')
             .trim()
             .slice(0, 6000);
+          sharedGoogleMapsSourceText = sourceText;
         } catch {
           sourceText = null;
         }
@@ -887,7 +892,7 @@ class BusinessResearchService {
       const { extractReputation } = await import('./GoogleMapsReputationExtractor.js');
       const providerRecordForReputation = scraperRecord || webRecord || null;
 
-      let reputationSourceText = webRecord?.metadata?.sourceText || null;
+      let reputationSourceText = sharedGoogleMapsSourceText || webRecord?.metadata?.sourceText || null;
       if (!reputationSourceText && sourceUrl) {
         try {
           const { default: extractor } = await import('./BusinessDataExtractor.js');
@@ -899,6 +904,7 @@ class BusinessResearchService {
             .replace(/\s+/g, ' ')
             .trim()
             .slice(0, 6000);
+          sharedGoogleMapsSourceText = reputationSourceText;
         } catch {
           reputationSourceText = null;
         }
@@ -987,6 +993,7 @@ class BusinessResearchService {
               }
             : null,
           aiEnrichment: providerTrace.aiEnrichment,
+          timingsMs: providerTrace.timingsMs,
         };
 
     return {
