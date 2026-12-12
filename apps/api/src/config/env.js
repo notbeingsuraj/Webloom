@@ -106,8 +106,11 @@ export const config = {
         // Per-operation model overrides
         operationModels: {
           extraction: process.env.NVIDIA_EXTRACTION_MODEL || null,
-          brand: process.env.NVIDIA_BRAND_MODEL || null,
-          audit: process.env.NVIDIA_AUDIT_MODEL || null,
+          // Brand and audit are structured business-analysis tasks. Use the
+          // current lightweight NVIDIA model by default instead of routing
+          // every operation through the 550B Ultra model.
+          brand: process.env.NVIDIA_BRAND_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b',
+          audit: process.env.NVIDIA_AUDIT_MODEL || 'nvidia/nemotron-3.5-lightning-30b-a3b',
           reasoning: process.env.NVIDIA_REASONING_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b',
         },
       },
