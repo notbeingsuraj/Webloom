@@ -1,5 +1,7 @@
 # ⟢ WEBLOOM
 
+**Webloom is an evidence-led Business Intelligence & Growth Audit Platform.** It helps users assess business health, customer signals, market position, growth opportunities, decline risks and financial scenarios using explicit evidence and assumptions. It is not a cold-calling or outreach CRM.
+
 ## Local-first setup
 
 Webloom stores research results, business profiles, historical snapshots, predictions, and reports as files on the machine running the API. It does not require SQLite, MongoDB, PostgreSQL, Redis, or a database server.
