@@ -128,7 +128,8 @@ export function analyzeReviews(reviews = [], options = {}) {
   const buckets = [...weeklyBuckets.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([week, bucket], index) => ({
     week, index, reviews: bucket.count, averageRating: bucket.ratingCount ? round(bucket.ratingTotal / bucket.ratingCount) : null,
   }));
-  const ratingTrendPoints = buckets.filter((bucket) => bucket.averageRating != null).map((bucket) => ({ x: bucket.index, y: bucket.averageRating }));
+  // Use calendar-week coordinates rather than compressed array indices so missing weeks remain real gaps in the regression.
+  const ratingTrendPoints = buckets.filter((bucket) => bucket.averageRating != null).map((bucket) => ({ x: Date.parse(bucket.week) / (7 * DAY_MS), y: bucket.averageRating }));
   const ratingSlopePerWeek = ratingTrendPoints.length >= 3 ? round(linearSlope(ratingTrendPoints), 3) : null;
 
   // Forecast only the rate represented by the collected review sample. The
