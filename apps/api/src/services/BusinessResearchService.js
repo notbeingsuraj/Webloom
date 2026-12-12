@@ -613,7 +613,7 @@ class BusinessResearchService {
           scraperResults = await timeStage('google_maps_scraper', () => scraperAdapter.scrapeSingleBusiness(sourceUrl, {
             // Keep the initial business lookup bounded. Extended review crawling
             // is opt-in because it can dominate end-to-end lead latency.
-            timeoutMs: config?.googleMapsScraper?.singleBusinessTimeoutMs || 45000,
+            timeoutMs: config?.googleMapsScraper?.singleBusinessTimeoutMs || 30000,
             fastMode: config?.googleMapsScraper?.fastMode !== false,
             exitOnInactivity: '30s',
             extraReviews: config?.googleMapsScraper?.extraReviews === true,
@@ -1571,7 +1571,7 @@ class BusinessResearchService {
 
       const result = await AIService.generate({
         prompt,
-        model: 'reasoning',
+        model: 'extraction',
         schema: buildEnrichmentSchema(),
         temperature: 0.2,
         maxTokens: 2200,
