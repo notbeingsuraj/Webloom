@@ -1,8 +1,10 @@
-# Webloom 2.0 — Product Vision
+# Webloom — Product Vision (Legacy 2.0 reference)
+
+> **Superseded:** The current product direction is documented in [WEBLOOM_3_PRODUCT_SPEC.md](./WEBLOOM_3_PRODUCT_SPEC.md). Webloom is now an evidence-led Business Intelligence & Growth Audit Platform, not a prospecting or sales enablement product.
 
 ## 1. Product Positioning Statement
 
-**Webloom is a Prospect Intelligence & Sales Enablement Platform for boutique digital agencies that turns business prospects into verified digital intelligence and personalized sales opportunities in minutes.**
+**Legacy positioning (superseded):** Webloom was previously positioned as a Prospect Intelligence & Sales Enablement Platform. The current positioning is an evidence-led Business Intelligence & Growth Audit Platform.
 
 ## 2. Target Customer Profile
 

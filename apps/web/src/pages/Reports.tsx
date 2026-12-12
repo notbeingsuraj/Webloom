@@ -5,12 +5,13 @@ import Button from '../components/ui/Button';
 import usePageMetadata from '../hooks/usePageMetadata';
 
 const REPORT_TYPES = [
-  { type: 'overview', label: 'Overview' },
+  { type: 'overview', label: 'Intelligence overview' },
   { type: 'market', label: 'Market' },
   { type: 'trends', label: 'Trends' },
-  { type: 'opportunities', label: 'Opportunities' },
+  { type: 'opportunities', label: 'Growth opportunities' },
   { type: 'sentiment', label: 'Sentiment' },
-  { type: 'competitors', label: 'Competitors' }
+  { type: 'competitors', label: 'Competitors' },
+  { type: 'business-audits', label: 'Business Audits' }
 ];
 
 export default function Reports() {
@@ -28,7 +29,7 @@ export default function Reports() {
 
   return <div className="space-y-6">
     <header className="wl-card flex flex-col gap-4 p-6 md:flex-row md:items-end md:justify-between">
-      <div><p className="wl-eyebrow">Saved locally</p><h1 className="mt-2 text-3xl font-semibold tracking-[-0.06em] text-foreground">Intelligence reports</h1><p className="mt-2 text-sm text-muted-foreground">Generate evidence-based reports from your saved research. Exports are stored on this computer.</p></div>
+      <div><p className="wl-eyebrow">Saved locally</p><h1 className="mt-2 text-3xl font-semibold tracking-[-0.06em] text-foreground">Intelligence reports</h1><p className="mt-2 text-sm text-muted-foreground">Generate evidence-based business, market, customer and risk reports from your saved research. Exports are stored on this computer.</p></div>
       <div className="flex flex-wrap gap-2">{REPORT_TYPES.map((item) => <Button key={item.type} size="sm" variant="secondary" disabled={create.isPending} onClick={() => create.mutate(item.type)} leadingIcon={<Plus className="h-3.5 w-3.5" />}>{item.label}</Button>)}</div>
     </header>
     <section className="wl-card overflow-hidden">

@@ -425,7 +425,7 @@ export default function NewLead() {
   };
 
   const headerTitle = isProcessing
-    ? 'Processing lead'
+    ? 'Processing business audit'
     : isHardTimedOut
     ? 'Analysis timed out'
     : isFailed
@@ -439,10 +439,10 @@ export default function NewLead() {
           <div>
             <p className={eyebrow}>Analysis</p>
             <h1 className="mt-2 font-display text-3xl font-bold tracking-[-0.06em] text-foreground md:text-[2.7rem]">
-              Turn local businesses into <span className="text-gradient-brand">opportunities</span>.
+              Understand the business. <span className="text-gradient-brand">Audit its potential.</span>
             </h1>
             <p className="mt-3 max-w-2xl text-base text-muted-foreground">
-              Paste a Google Maps URL to uncover business value, identify digital gaps, and generate a premium outreach plan.
+              Paste a Google Maps URL to build a structured business audit with customer, market, growth, digital and risk intelligence.
             </p>
           </div>
           <div className="inline-flex w-fit items-center gap-2 rounded-full border border-ai/25 bg-ai/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-ai">
@@ -501,7 +501,7 @@ export default function NewLead() {
 
             <div className="grid gap-5 md:grid-cols-2">
               <label className="block">
-                <span className="mb-2 block text-sm font-medium text-foreground">Lead name</span>
+                <span className="mb-2 block text-sm font-medium text-foreground">Business name (optional)</span>
                 <input
                   type="text"
                   className={input}
@@ -513,7 +513,7 @@ export default function NewLead() {
 
               <div className="rounded-xl border border-dashed border-primary/30 bg-gradient-to-br from-secondary via-card to-ai/5 px-4 py-3 text-sm text-muted-foreground">
                 <p className="font-semibold text-foreground">Workflow</p>
-                <p className="mt-1">Business analysis → DNA → score → website → outreach</p>
+                <p className="mt-1">Business profile → evidence validation → business audit → growth and risk insights</p>
               </div>
             </div>
 
@@ -566,7 +566,7 @@ export default function NewLead() {
                   Still working — this analysis can take a few minutes
                 </div>
                 <div className="mt-1">
-                  The analysis performs provider extraction, source reconciliation, AI enrichment, a website audit, and opportunity scoring. Please keep this tab open.
+                  The audit gathers business evidence, reconciles sources, enriches available intelligence, evaluates digital presence and prepares growth and risk insights. Please keep this tab open.
                 </div>
               </div>
             ) : isFailed ? (

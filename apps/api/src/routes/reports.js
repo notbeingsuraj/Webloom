@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { leadCache } from './leads.js';
 import { localStore } from '../storage/LocalFileStore.js';
 import { buildOverview, buildMarketAnalysis, detectTrends, scoreOpportunity, buildSentimentOverview, buildCompetitorComparisons } from '../services/IntelligenceAnalyticsService.js';
+import { buildBusinessAudit } from '../services/BusinessAuditService.js';
 
 const router = express.Router();
 
@@ -26,6 +27,12 @@ router.post('/', async (req, res, next) => {
     else if (type === 'trends') content = detectTrends(await localStore.listJSON('markets/snapshots'));
     else if (type === 'sentiment') content = buildSentimentOverview(leads);
     else if (type === 'competitors') content = buildCompetitorComparisons(leads, req.body?.scope?.businessId || null);
+    else if (type === 'business-audits') content = leads.map((lead) => buildBusinessAudit(lead));
+    else if (type === 'business-audit') {
+      const selected = leads.find((lead) => lead._id === req.body?.scope?.businessId);
+      if (!selected) return res.status(404).json({ success: false, error: 'Business not found', code: 'BUSINESS_NOT_FOUND' });
+      content = buildBusinessAudit(selected);
+    }
     else content = buildOverview(leads);
     const report = { reportId: randomUUID(), type, title, generatedAt: new Date().toISOString(), scope: req.body?.scope || null, content };
     await localStore.writeJSON(`reports/${report.reportId}.json`, report);

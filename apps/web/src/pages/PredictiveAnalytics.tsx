@@ -7,12 +7,13 @@ import Button from '../components/ui/Button';
 import usePageMetadata from '../hooks/usePageMetadata';
 
 export default function PredictiveAnalytics() {
-  usePageMetadata({ title: 'Webloom | Predictive Analytics', description: 'Evidence-based review growth forecasts from locally saved business history.', noindex: true });
+  usePageMetadata({ title: 'Webloom | Growth & Risk Forecasts', description: 'Directional forecasts from timestamped business history and transparent statistical models.', noindex: true });
   const queryClient = useQueryClient();
   const [businessId, setBusinessId] = useState('');
   const [horizonDays, setHorizonDays] = useState(30);
   const leads = useQuery({ queryKey: ['prediction-businesses'], queryFn: () => leadService.getLeads({ page: 1, limit: 100 }) });
   const predictions = useQuery({ queryKey: ['saved-predictions'], queryFn: () => api.get('/intelligence/predictions') as Promise<any[]> });
+  const trajectory = useQuery({ queryKey: ['business-trajectory', businessId], queryFn: () => api.get(`/intelligence/predictions/${businessId}/trajectory`) as Promise<any>, enabled: !!businessId });
   const generate = useMutation({
     mutationFn: () => api.post(`/intelligence/predictions/${businessId}/review-growth`, { horizonDays }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['saved-predictions'] })
@@ -25,12 +26,13 @@ export default function PredictiveAnalytics() {
 
   const latest = generate.data as any;
   const forecast = latest?.forecast;
+  const trajectoryData = trajectory.data as any;
 
   return <div className="space-y-6">
     <header className="wl-card p-6">
       <p className="wl-eyebrow">Deterministic statistical models</p>
-      <h1 className="mt-2 text-3xl font-semibold tracking-[-0.06em] text-foreground">Predictive analytics</h1>
-      <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Forecast review-count direction from timestamped business snapshots. Webloom requires at least three observations and does not invent confidence intervals when the history is too small.</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-[-0.06em] text-foreground">Growth & risk forecasts</h1>
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Forecast public review-count direction from timestamped business snapshots. This is a reputation momentum proxy, not a revenue forecast. Webloom requires at least three observations and does not invent confidence intervals when the history is too small.</p>
     </header>
 
     <section className="wl-card p-5">
@@ -45,6 +47,16 @@ export default function PredictiveAnalytics() {
       </div>
       {!businesses.length && <p className="mt-4 text-sm text-muted-foreground">No saved businesses yet. Research a business first to create a history record.</p>}
     </section>
+
+    {businessId && <section className="wl-card p-5">
+      <div className="flex items-center justify-between gap-3"><div><p className="wl-eyebrow">Historical trajectory</p><h2 className="mt-1 text-lg font-semibold">Reputation momentum</h2></div><span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">{trajectoryData?.direction?.replaceAll('_', ' ') || trajectoryData?.status || 'Loading'}</span></div>
+      {trajectory.isLoading ? <p className="mt-4 text-sm text-muted-foreground">Reading timestamped business observations…</p> : trajectoryData?.status === 'OK' ? <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl bg-secondary/60 p-4"><p className="text-xs text-muted-foreground">Latest observed reviews</p><p className="mt-2 text-2xl font-semibold tabular-nums">{trajectoryData.latestObservedReviewCount}</p></div>
+        <div className="rounded-xl bg-secondary/60 p-4"><p className="text-xs text-muted-foreground">Directional 30-day review estimate</p><p className="mt-2 text-2xl font-semibold tabular-nums">{trajectoryData.projectedReviewCount30Days}</p></div>
+        <div className="rounded-xl bg-secondary/60 p-4"><p className="text-xs text-muted-foreground">Observed rating change</p><p className="mt-2 text-2xl font-semibold tabular-nums">{trajectoryData.ratingChange === null ? '—' : (trajectoryData.ratingChange > 0 ? '+' : '') + trajectoryData.ratingChange}</p></div>
+      </div> : <div className="mt-4 rounded-xl border border-border bg-secondary/40 p-4"><p className="text-sm font-medium">More history required</p><p className="mt-1 text-sm text-muted-foreground">{trajectoryData?.note || 'At least three observations captured at different times are required.'}</p></div>}
+      {trajectoryData?.limitations?.map((item: string) => <p key={item} className="mt-2 text-xs text-muted-foreground">• {item}</p>)}
+    </section>}
 
     {latest && <section className="wl-card p-5">
       <div className="flex items-center justify-between gap-3"><div><p className="wl-eyebrow">Latest calculation</p><h2 className="mt-1 text-lg font-semibold text-foreground">{latest.predictionType?.replaceAll('_', ' ') || 'Review growth forecast'}</h2></div><span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">{forecast?.status || latest.status}</span></div>
