@@ -714,7 +714,7 @@ export default function LeadDetail() {
               <div className="rounded-2xl border border-border bg-gradient-to-br from-secondary via-card to-creative/5 p-4">
                 <p className="wl-eyebrow">Analysis status</p>
                 <p className="mt-3 font-display text-2xl font-bold tracking-[-0.05em] text-foreground">
-                  {lead?.analysis?.brandStrategyStatus === 'ok' ? <span className="text-verified">Complete</span> : <span className="text-warning-foreground">Pending</span>}
+                  {lead?.analysis?.brandStrategyStatus === 'ok' ? <span className="text-verified">Complete</span> : lead?.analysis?.brandStrategyStatus === 'failed' ? <span className="text-destructive">Failed</span> : <span className="text-warning-foreground">Pending</span>}
                 </p>
               </div>
             </div>
@@ -836,7 +836,7 @@ export default function LeadDetail() {
                   </span>
                 </div>
                 <div className="mt-4 space-y-2">
-                  {lead.analysis.metrics.unknowns.slice(0, 5).map((unknown: string, i: number) => (
+                  {lead.analysis.metrics.unknowns.filter((unknown: unknown) => typeof unknown === 'string' && unknown.trim()).slice(0, 5).map((unknown: string, i: number) => (
                     <div key={i} className="flex items-start gap-2.5 rounded-xl border border-warning/25 bg-warning/10 px-4 py-3 text-sm text-warning-foreground">
                       <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-warning" />
                       <span className="leading-6">{unknown}</span>
