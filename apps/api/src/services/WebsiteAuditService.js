@@ -102,28 +102,28 @@ export function analyzeWebsiteHtml(html,finalUrl,headers={}) {
   const robotsTag=metas.find(t=>/^robots$/i.test(attr(t,'name')));
   const robotsContent=attr(robotsTag,'content').toLowerCase();
   const xRobots=String(headers['x-robots-tag']||'').toLowerCase();
-  const noindex=(robotsContent+','+xRobots).split(/[,\\s]+/).includes('noindex');
+  const noindex=(robotsContent+','+xRobots).split(/[,\s]+/).includes('noindex');
   let canonicalExternal=false;
   if(canonical){try{canonicalExternal=new URL(canonical,finalUrl).origin!==new URL(finalUrl).origin;}catch{canonicalExternal=true;}}
   const mixed=finalUrl.startsWith('https:')&&/(?:src|href)\s*=\s*["']http:\/\//i.test(source);
   const readable=textContent(source).length;
-  const controls=source.match(/<(?:input|select|textarea)\\b[^>]*>/gi)||[];
-  const labels=source.match(/<label\\b[^>]*>/gi)||[];
+  const controls=source.match(/<(?:input|select|textarea)\b[^>]*>/gi)||[];
+  const labels=source.match(/<label\b[^>]*>/gi)||[];
   const labelledIds=new Set(labels.map(tag=>attr(tag,'for')).filter(Boolean));
   const formControls=controls.filter(tag=>!/^hidden$/i.test(attr(tag,'type'))&&!/^(submit|button|reset)$/i.test(attr(tag,'type')));
   const unlabeledControls=formControls.filter(tag=>{
     const id=attr(tag,'id');
     return !attr(tag,'aria-label')&&!attr(tag,'aria-labelledby')&&!(id&&labelledIds.has(id));
   }).length;
-  const buttons=source.match(/<button\\b[^>]*>[\\s\\S]*?<\\/button>/gi)||[];
+  const buttons=source.match(/<button\b[^>]*>[\s\S]*?<\/button>/gi)||[];
   const unlabeledButtons=buttons.filter(tag=>{
-    const opening=tag.match(/^<button\\b[^>]*>/i)?.[0]||'';
-    const inner=tag.replace(/^<button\\b[^>]*>/i,'').replace(/<\\/button>$/i,'');
+    const opening=tag.match(/^<button\b[^>]*>/i)?.[0]||'';
+    const inner=tag.replace(/^<button\b[^>]*>/i,'').replace(/<\/button>$/i,'');
     const name=textContent(inner)||images.some(image=>attr(image,'alt'));
     return !name&&!attr(opening,'aria-label')&&!attr(opening,'title');
   }).length;
-  const hasMain=/<main\\b|role\\s*=\\s*["']main["']/i.test(source);
-  const headingLevels=(source.match(/<h[1-6]\\b/gi)||[]).map(tag=>Number(tag.match(/h([1-6])/i)[1]));
+  const hasMain=/<main\b|role\s*=\s*["']main["']/i.test(source);
+  const headingLevels=(source.match(/<h[1-6]\b/gi)||[]).map(tag=>Number(tag.match(/h([1-6])/i)[1]));
   const headingSkips=headingLevels.slice(1).filter((level,index)=>level-headingLevels[index]>1).length;
   const accessibilitySignals={
     scope:'static_html_heuristics',
