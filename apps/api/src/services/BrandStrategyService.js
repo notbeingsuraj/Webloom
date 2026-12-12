@@ -82,6 +82,28 @@ class BrandStrategyService {
           });
           continue;
         }
+
+        const safeMessage = error?.safeMessage || error?.message || 'Business DNA generation failed';
+        console.error('[BrandStrategy] Business DNA generation failed:', JSON.stringify({
+          category: attemptErrors.at(-1) || error?.category || 'UNKNOWN',
+          provider: error?.provider || 'nvidia',
+          model: error?.model || null,
+          httpStatus: error?.httpStatus ?? null,
+          message: String(safeMessage).slice(0, 240),
+        }));
+        try {
+          await AIService.logAICall({
+            requestId: options.requestId || null,
+            businessId: options.businessId || null,
+            model: 'reasoning',
+            promptVersion: 'brand-strategy-v2',
+            tokens: null,
+            latency: Date.now() - startTime,
+            error: String(safeMessage).slice(0, 240),
+          });
+        } catch (telemetryError) {
+          console.warn('[BrandStrategy] Failed-call telemetry write failed:', telemetryError?.message || 'unknown error');
+        }
         throw error;
       }
     }
