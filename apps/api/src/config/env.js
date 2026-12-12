@@ -311,7 +311,7 @@ export const config = {
   },
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   extraction: {
-    timeout: parseInt(process.env.EXTRACTION_TIMEOUT_MS) || 6000,
+    timeout: parseInt(process.env.EXTRACTION_TIMEOUT_MS) || 5000,
     maxRetries: Math.max(0, parseInt(process.env.EXTRACTION_MAX_RETRIES ?? '0', 10) || 0),
     userAgent: 'Webloom/1.0 (+https://webloom.dev)',
   },
