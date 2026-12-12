@@ -19,7 +19,7 @@ test('identical structured opening hours do not create false conflicts', () => {
   profile.set('hours', second, 'discovered', 0.8, { provider: 'web_extraction' });
 
   assert.deepEqual(profile.get('hours'), first);
-  assert.equal(profile.getConflicts('hours', { onlyUnresolved: true }).length, 0);
+  assert.equal(profile.conflictStore.size, 0);
 });
 
 test('category values are normalized to arrays and blank placeholders do not conflict', () => {
@@ -28,7 +28,7 @@ test('category values are normalized to arrays and blank placeholders do not con
   profile.set('identity.categories', 'Confectionery store', 'discovered', 0.8);
 
   assert.deepEqual(profile.get('identity.categories'), ['Confectionery store']);
-  assert.equal(profile.getConflicts('identity.categories', { onlyUnresolved: true }).length, 0);
+  assert.equal(profile.conflictStore.size, 0);
 });
 
 test('different structured hours remain a real, inspectable conflict', () => {
