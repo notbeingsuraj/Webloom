@@ -1821,6 +1821,9 @@ class BusinessResearchService {
     
     const unwrap = (obj) => {
       if (!obj || typeof obj !== 'object') return obj;
+      // Preserve arrays: turning them into numeric-keyed objects silently
+      // destroys scraper review collections and other list-valued evidence.
+      if (Array.isArray(obj)) return obj.map(unwrap);
       if (obj.value !== undefined) return obj.value;
       const result = {};
       for (const [key, value] of Object.entries(obj)) {
