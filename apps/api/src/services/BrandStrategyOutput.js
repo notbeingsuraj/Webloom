@@ -45,7 +45,11 @@ export function buildBrandStrategyContext(data, canonical) {
     },
     evidence: {
       facts: compactList(data?.facts, 20),
-      trustSignals: compactList(data?.trustSignals, 12),
+      verifiedTrustSignals: (Array.isArray(data?.trustSignals) ? data.trustSignals : [])
+        .filter((signal) => signal && typeof signal === 'object' && (signal.verified === true || signal.verification === 'verified'))
+        .slice(0, 12)
+        .map((signal) => ({ signal: signal.signal || signal.type || signal.value || null, value: signal.value ?? null, source: signal.source || null }))
+        .filter((signal) => signal.signal || signal.value),
       unknowns: compactList(data?.unknowns, 12),
     },
     digitalPresence: {
@@ -84,7 +88,7 @@ function requireString(value, field) {
   return value.trim();
 }
 
-export function normalizeBrandStrategy(raw, canonical) {
+export function normalizeBrandStrategy(raw, canonical, context = {}) {
   requireObject(raw, 'root');
   const identity = requireObject(raw.businessIdentity, 'businessIdentity');
   const audience = requireObject(raw.audience, 'audience');
@@ -117,15 +121,32 @@ export function normalizeBrandStrategy(raw, canonical) {
     purchaseTriggers: Array.isArray(raw.purchaseTriggers) ? raw.purchaseTriggers : [],
     services: {
       ...services,
-      core: Array.isArray(services.core) ? services.core : [],
+      core: (Array.isArray(services.core) ? services.core : []).filter((item) => {
+        const claim = String(typeof item === 'string' ? item : item?.service || '').toLowerCase().trim();
+        return claim && (context.business?.services || []).some((known) => String(known).toLowerCase().trim() === claim);
+      }),
       highValue: Array.isArray(services.highValue) ? services.highValue : [],
       suggested: Array.isArray(services.suggested) ? services.suggested : [],
     },
-    competitiveAdvantages: Array.isArray(raw.competitiveAdvantages) ? raw.competitiveAdvantages : [],
-    // The prompt requests verified trust signals only. Enforce that boundary
-    // in code instead of trusting a model-generated boolean.
+    competitiveAdvantages: (Array.isArray(raw.competitiveAdvantages) ? raw.competitiveAdvantages : [])
+      .map((advantage) => {
+        const evidence = asText(advantage?.evidence);
+        const knownFacts = (context.evidence?.facts || []).map((fact) => String(fact).toLowerCase());
+        const grounded = Boolean(evidence && evidence.length >= 12 && knownFacts.some((fact) => fact.includes(evidence.toLowerCase())));
+        return { ...advantage, verified: advantage?.verified === true && grounded };
+      }),
+    // Only preserve model-labelled verified trust signals when they match an
+    // independently verified input observation. A model cannot certify itself.
     trustSignals: (Array.isArray(raw.trustSignals) ? raw.trustSignals : [])
-      .filter((signal) => signal && typeof signal === 'object' && signal.verified === true),
+      .filter((signal) => {
+        if (!signal || typeof signal !== 'object' || signal.verified !== true) return false;
+        const claim = String(signal.signal || signal.type || signal.value || '').toLowerCase();
+        const value = String(signal.value ?? '').toLowerCase();
+        return (context.evidence?.verifiedTrustSignals || []).some((known) => {
+          const knownText = String(known.signal || known.value || '').toLowerCase();
+          return knownText && (claim.includes(knownText) || knownText.includes(claim) || (value && (value.includes(knownText) || knownText.includes(value))));
+        });
+      }),
     brandPersonality: {
       ...(raw.brandPersonality && typeof raw.brandPersonality === 'object' ? raw.brandPersonality : {}),
       primary: Array.isArray(raw.brandPersonality?.primary) ? raw.brandPersonality.primary : [],
